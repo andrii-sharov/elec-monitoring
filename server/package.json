@@ -15,7 +15,9 @@
     "db:migrate": "node --env-file-if-exists=.env dist/db/migrate.js",
     "fake-device": "tsx --conditions=source scripts/fake-device.ts",
     "telegram:webhook": "tsx --conditions=source --env-file-if-exists=.env scripts/telegram-webhook.ts",
-    "firmware:release": "tsx --conditions=source --env-file-if-exists=.env scripts/firmware-release.ts"
+    "firmware:release": "tsx --conditions=source --env-file-if-exists=.env scripts/firmware-release.ts",
+    "admin:grant": "tsx --conditions=source --env-file-if-exists=.env scripts/admin-grant.ts grant",
+    "admin:revoke": "tsx --conditions=source --env-file-if-exists=.env scripts/admin-grant.ts revoke"
   },
   "dependencies": {
     "@elec/shared": "*",

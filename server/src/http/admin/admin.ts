@@ -2,6 +2,7 @@ import { adminDevicesQuerySchema, deviceParamsSchema } from '@elec/shared/api';
 import { Router } from 'express';
 import { loadDeviceDetail, loadDevicesSummary, searchDevices } from '../../admin/devices.ts';
 import { loadHealth } from '../../admin/health.ts';
+import { loadNotifications } from '../../admin/notifications.ts';
 import type { AppDeps } from '../app.ts';
 import { requireAdmin, requireUser } from '../auth/middleware.ts';
 import { HttpError } from '../errors.ts';
@@ -30,6 +31,10 @@ export function adminRouter(deps: AppDeps): Router {
     const detail = params.success ? await loadDeviceDetail(deps.db, params.data.id) : null;
     if (!detail) throw new HttpError(404, 'not_found', 'Device not found');
     res.json(detail);
+  });
+
+  router.get('/notifications', async (_req, res) => {
+    res.json(await loadNotifications(deps.db, deps.clock.now()));
   });
 
   return router;

@@ -213,6 +213,20 @@ cat /opt/elec/staging-current/REVISION
 curl -fsS https://staging-api.elec-monitoring.homes/health
 ```
 
+## Grant admin
+
+An admin flag is set from a machine that has the target environment's
+`DATABASE_URL` (in `server/.env` or exported). The identifier is an email
+or a phone in international format:
+
+```sh
+npm run admin:grant -w server -- john@example.com
+npm run admin:revoke -w server -- john@example.com
+```
+
+The script prints `updated`, `unchanged` or `not_found`, and exits `1` for
+an unknown account. A revoked admin loses access on the next request.
+
 ## Checks
 
 ```sh

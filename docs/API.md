@@ -1161,6 +1161,46 @@ or Telegram chat IDs. Owner email and phone are allowed.
   telemetry fields, and empty arrays.
 - An unknown or malformed ID answers `404 not_found`.
 
+`GET /api/admin/notifications`:
+
+```json
+{
+  "queue": [
+    {
+      "type": "TELEGRAM_PLATFORM",
+      "queued": 3,
+      "retrying": 1,
+      "due": 2,
+      "oldest_due_at": "2026-11-28T11:58:00.000Z"
+    },
+    { "type": "WEBHOOK", "queued": 0, "retrying": 0, "due": 0, "oldest_due_at": null }
+  ],
+  "failures_24h": 4,
+  "recent_failures": [
+    {
+      "id": "7d1e…",
+      "channel_type": "WEBHOOK",
+      "event": "device.offline",
+      "attempts": 8,
+      "last_error": "HTTP 500",
+      "last_attempt_at": "2026-11-28T11:40:00.000Z",
+      "created_at": "2026-11-28T09:10:00.000Z",
+      "device": { "id": "c1c0…", "name": "Home" }
+    }
+  ]
+}
+```
+
+- `queue` always lists both channel types. `queued` and `retrying` count
+  deliveries in that status. `due` counts `QUEUED` and `RETRYING`
+  deliveries with `next_attempt_at` at or before now, and `oldest_due_at`
+  is the smallest such time (`null` when none are due). It shows how far
+  the queue lags.
+- `failures_24h` counts `FAILED` deliveries whose last attempt was in the
+  last 24 h. `recent_failures` lists the 50 newest `FAILED` deliveries by
+  `last_attempt_at`. They never include the webhook URL, the Telegram chat
+  or the payload.
+
 ## 6. Telegram webhook
 
 `POST /telegram/webhook/:secret`. `:secret` and the
