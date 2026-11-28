@@ -140,6 +140,20 @@ describe('GET /api/v1/device/firmware/:version', () => {
     expect((await get('/api/v1/device/firmware/2.3.0')).status).toBe(404);
   });
 
+  test('a store that ignores the range is a 500', async () => {
+    const full = memoryStore();
+    await full.put('2.1.0/app.bin', image);
+    store.get = (path) => full.get(path);
+    const res = await get('/api/v1/device/firmware/2.1.0', 'bytes=100-');
+    expect(res.status).toBe(500);
+    expect(res.headers['content-range']).toBeUndefined();
+  });
+
+  test('a stored image whose size differs from the release row is a 500', async () => {
+    await store.put('2.1.0/app.bin', image.slice(0, 200));
+    expect((await get('/api/v1/device/firmware/2.1.0')).status).toBe(500);
+  });
+
   test('a malformed version is 404', async () => {
     expect((await get('/api/v1/device/firmware/latest')).status).toBe(404);
   });

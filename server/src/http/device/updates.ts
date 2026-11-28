@@ -125,6 +125,13 @@ export function updatesRouter(deps: AppDeps): Router {
       }
 
       const length = range ? range.end - range.start + 1 : release.sizeBytes;
+      if (file.size !== length) {
+        await file.body.cancel();
+        logger.error(
+          `firmware image size mismatch for ${path}: expected ${length}, store returned ${file.size}`,
+        );
+        throw new HttpError(500, 'internal', 'Firmware image is inconsistent');
+      }
       res.status(range ? 206 : 200).set({
         'Content-Type': 'application/octet-stream',
         'Content-Length': String(length),
