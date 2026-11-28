@@ -19,11 +19,13 @@ const NOW = new Date('2026-11-28T12:00:00Z');
 
 describe.skipIf(!pgTestUrl)('admin queries on real Postgres', () => {
   let t: PgTestDb;
+  let owner: Awaited<ReturnType<typeof createUser>>;
   let ownerId: string;
 
   beforeAll(async () => {
     t = await createPgTestDb();
-    ownerId = (await createUser(t.db, { email: 'john@example.com' })).id;
+    owner = await createUser(t.db, { email: 'john@example.com' });
+    ownerId = owner.id;
   });
 
   afterAll(async () => {
@@ -45,9 +47,14 @@ describe.skipIf(!pgTestUrl)('admin queries on real Postgres', () => {
         count: 2,
       },
       {
+        minute: new Date('2026-11-28T00:30:00Z'),
+        instanceId: 'api:8',
+        count: 9,
+      },
+      {
         minute: new Date('2026-11-27T11:00:00Z'),
         instanceId: 'api:7',
-        count: 9,
+        count: 100,
       },
     ]);
     const health = await loadHealth(t.db, NOW, { id: 'api:7', startedAt: NOW }, 3);
@@ -61,16 +68,15 @@ describe.skipIf(!pgTestUrl)('admin queries on real Postgres', () => {
   });
 
   test('loadNotifications counts due deliveries', async () => {
-    await seedDelivery(t.db, {
-      nextAttemptAt: new Date('2026-11-28T11:00:00Z'),
-    });
-    await seedDelivery(t.db, {
-      nextAttemptAt: new Date('2026-11-28T13:00:00Z'),
-    });
+    await seedDelivery(t.db, { user: owner, nextAttemptAt: new Date('2026-11-28T11:00:00Z') });
+    await seedDelivery(t.db, { user: owner, nextAttemptAt: new Date('2026-11-28T13:00:00Z') });
     const { queue } = await loadNotifications(t.db, NOW);
-    expect(queue).toHaveLength(1);
-    expect(queue[0]).toMatchObject({ queued: 2 });
-    expect(queue[0]!.due).toBe(1);
+    expect(queue.find((q) => q.type === 'TELEGRAM_PLATFORM')).toMatchObject({
+      queued: 2,
+      retrying: 0,
+      due: 1,
+    });
+    expect(queue.find((q) => q.type === 'WEBHOOK')).toMatchObject({ queued: 0, due: 0 });
   });
 
   test('device search, cursor paging and detail', async () => {
