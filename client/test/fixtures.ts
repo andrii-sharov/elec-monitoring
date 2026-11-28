@@ -1,8 +1,10 @@
 import {
   adminDeviceDetailSchema,
+  adminDeviceSchema,
   adminDevicesSummarySchema,
   adminHealthSchema,
   adminNotificationsSchema,
+  type AdminDevice,
   type AdminDeviceDetail,
   type AdminDevicesSummary,
   type AdminHealth,
@@ -297,6 +299,28 @@ export function adminDeviceDetailFixture(
       telemetry: { rssi: -61, uptime_s: 5400, boot_id: 'boot-1' },
       recent_outages: [],
       recent_updates: [],
+    }),
+    ...overrides,
+  };
+}
+
+export function adminDeviceFixture(overrides: Partial<AdminDevice> = {}): AdminDevice {
+  return {
+    ...adminDeviceSchema.parse({
+      id: '4c0f6a1e-2b3d-4e5f-9a8b-7c6d5e4f3a01',
+      name: 'Home',
+      state: 'ONLINE',
+      state_since: '2026-11-21T14:02:00Z',
+      last_seen_at: '2026-11-21T16:41:30Z',
+      fw_version: '1.2.0',
+      created_at: '2026-10-01T09:00:00Z',
+      owner: {
+        id: '5b0c1f0e-4f1a-4c39-9d2a-0a8f3c1d2e01',
+        name: 'John',
+        email: 'john@example.com',
+        phone: null,
+      },
+      last_update: null,
     }),
     ...overrides,
   };

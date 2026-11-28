@@ -40,7 +40,7 @@ export function useAdminSummary() {
   });
 }
 
-export function useAdminDevices(query: Omit<AdminDevicesQuery, 'cursor'>) {
+export function useAdminDevices(query: Omit<AdminDevicesQuery, 'cursor' | 'limit'>) {
   const { api } = useSession();
   return useInfiniteQuery({
     queryKey: ['admin', 'devices', query],

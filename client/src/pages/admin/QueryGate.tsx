@@ -1,4 +1,3 @@
-import type { UseQueryResult } from '@tanstack/react-query';
 import { RotateCw } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,11 +5,18 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { errorMessage } from '@/forms/errorMessage';
 
+type GateQuery<T> = {
+  data: T | undefined;
+  isError: boolean;
+  error: unknown;
+  refetch: () => unknown;
+};
+
 export function QueryGate<T>({
   query,
   children,
 }: {
-  query: UseQueryResult<T>;
+  query: GateQuery<T>;
   children: (data: T) => ReactNode;
 }) {
   const { t } = useTranslation();

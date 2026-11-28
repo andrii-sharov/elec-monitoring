@@ -381,8 +381,58 @@ export const en = {
         failures: 'Failed deliveries in the last 24 hours: {{count}}',
         recent: 'Recent failures',
         noFailures: 'No failed deliveries in the last 24 hours.',
-        attempts: '{{count}} attempts',
+        attempts_one: '{{count}} attempt',
+        attempts_other: '{{count}} attempts',
         noError: 'No error recorded',
+      },
+      devices: {
+        search: 'Search by name, email, phone or ID',
+        stateFilter: 'State',
+        all: 'All',
+        firmwareFilter: 'Firmware',
+        anyFirmware: 'Any firmware',
+        empty: 'No devices match.',
+        loadMore: 'Load more',
+        lastSeen: 'Last seen',
+        owner: 'Owner',
+      },
+      device: {
+        back: 'Back to devices',
+        notFound: 'Device not found',
+        owner: 'Owner',
+        email: 'Email',
+        phone: 'Phone',
+        viewers: 'Viewers',
+        settings: 'Settings',
+        pingInterval: 'Ping interval',
+        offlineTimeout: 'Offline timeout',
+        settingsVersions: 'Settings versions (set / applied)',
+        autoUpdate: 'Auto update',
+        on: 'On',
+        off: 'Off',
+        telemetry: 'Telemetry',
+        rssi: 'Signal (RSSI)',
+        uptime: 'Device uptime',
+        bootId: 'Boot ID',
+        updates: 'Recent updates',
+        noUpdates: 'No updates yet.',
+        outages: 'Recent outages',
+        noOutages: 'No outages yet.',
+        created: 'Created',
+        stateSince: 'State since',
+        firmware: 'Firmware',
+      },
+      updateOutcome: {
+        SUCCEEDED: 'Succeeded',
+        FAILED: 'Failed',
+        ROLLED_BACK: 'Rolled back',
+      },
+      updateStatus: {
+        QUEUED: 'Queued',
+        INSTALLING: 'Installing',
+        FINISHED: 'Finished',
+        TIMED_OUT: 'Timed out',
+        CANCELLED: 'Cancelled',
       },
     },
     notFound: {
@@ -983,3 +1033,7 @@ export const en = {
 };
 
 export type Dictionary = typeof en;
+
+export type PluralForms = {
+  app: { admin: { notifications: { attempts_few: string; attempts_many: string } } };
+};
