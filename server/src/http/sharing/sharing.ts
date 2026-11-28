@@ -41,6 +41,7 @@ import {
   unauthorized,
 } from '../devices/devices.ts';
 import { toDevice } from '../devices/views.ts';
+import { latestPublished } from '../../firmware/releases.ts';
 import { HttpError, errorResponse } from '../errors.ts';
 import { rateLimit } from '../rateLimit.ts';
 
@@ -301,7 +302,7 @@ export function sharingRouter(deps: AppDeps): Router {
     const joined = await db.transaction((tx) => acceptInvite(tx, clock, token, user));
     const view = await findDeviceView(db, joined.deviceId, joined.role);
     if (!view) throw new HttpError(410, 'expired', 'The invite is invalid or has expired');
-    res.json(toDevice(view));
+    res.json(toDevice(view, await latestPublished(db)));
   });
 
   return router;

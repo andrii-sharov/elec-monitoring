@@ -30,6 +30,7 @@ import { pingPaths, pingRouter } from './device/ping.ts';
 import { deviceSettingsPaths, deviceSettingsRouter } from './device/settings.ts';
 import { devicesPaths, devicesRouter } from './devices/devices.ts';
 import { firmwarePaths, firmwareRouter } from './firmware/firmware.ts';
+import { firmwareUpdatePaths, firmwareUpdateRouter } from './devices/firmwareUpdate.ts';
 import { historyPaths, historyRouter } from './devices/history.ts';
 import { statsPaths, statsRouter } from './devices/stats.ts';
 import { sharingPaths, sharingRouter } from './sharing/sharing.ts';
@@ -61,7 +62,11 @@ export function apiDocument(): OpenApiDocument {
       paths: [signupPaths, sessionPaths, passwordPaths, phonePaths, googlePaths],
     },
     { tag: 'Account', description: 'Profile of the signed-in user', paths: [mePaths] },
-    { tag: 'Devices', description: 'Device management and settings', paths: [devicesPaths] },
+    {
+      tag: 'Devices',
+      description: 'Device management and settings',
+      paths: [devicesPaths, firmwareUpdatePaths],
+    },
     {
       tag: 'Device',
       description: 'Endpoints called by the device firmware',
@@ -106,6 +111,7 @@ export function createApp(deps: AppDeps, extraRoutes?: (app: Express) => void): 
   app.use(googleRouter(deps));
   app.use(meRouter(deps));
   app.use(devicesRouter(deps));
+  app.use(firmwareUpdateRouter(deps));
   app.use(claimRouter(deps));
   app.use(pingRouter(deps));
   app.use(deviceSettingsRouter(deps));

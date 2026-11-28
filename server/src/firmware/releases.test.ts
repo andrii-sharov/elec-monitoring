@@ -1,7 +1,15 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { createTestDb, type TestDb } from '../../test/db.ts';
 import { firmwareRelease } from '../db/schema/index.ts';
-import { findPublished, latestPublished, versionCode } from './releases.ts';
+import {
+  availableVersion,
+  findCompatible,
+  findPublished,
+  latestPublished,
+  parseFwVersion,
+  versionCode,
+  type FirmwareReleaseRow,
+} from './releases.ts';
 
 describe('versionCode', () => {
   test('packs major, minor and patch', () => {
@@ -16,6 +24,28 @@ describe('versionCode', () => {
       expect(() => versionCode(version)).toThrow(/MAJOR.MINOR.PATCH/);
     },
   );
+});
+
+describe('parseFwVersion', () => {
+  test('reads a plain version and a -dev build', () => {
+    expect(parseFwVersion('2.1.0')).toBe(2_001_000);
+    expect(parseFwVersion('0.0.0-dev')).toBe(0);
+  });
+
+  test.each(['2.1', 'x', null])('returns null for %j', (fw) => {
+    expect(parseFwVersion(fw)).toBeNull();
+  });
+});
+
+describe('availableVersion', () => {
+  const latest = { version: '2.2.0', versionCode: 2_002_000 } as FirmwareReleaseRow;
+
+  test('offers a newer release only', () => {
+    expect(availableVersion(latest, '2.1.0')).toBe('2.2.0');
+    expect(availableVersion(latest, '2.2.0')).toBeNull();
+    expect(availableVersion(null, '2.1.0')).toBeNull();
+    expect(availableVersion(latest, null)).toBeNull();
+  });
 });
 
 describe('published releases', () => {
@@ -68,5 +98,18 @@ describe('published releases', () => {
     expect((await findPublished(t.db, '2.0.0'))?.imagePath).toBe('2.0.0');
     expect(await findPublished(t.db, '2.1.0')).toBeNull();
     expect(await findPublished(t.db, '9.9.9')).toBeNull();
+  });
+
+  test('findCompatible picks the newest stable above the device, or an explicit version', async () => {
+    await release('2.0.0');
+    await release('2.1.0');
+    await release('2.2.0');
+    await release('2.3.0', { channel: 'BETA' });
+    expect((await findCompatible(t.db, '2.0.0'))?.version).toBe('2.2.0');
+    expect((await findCompatible(t.db, '2.0.0', '2.1.0'))?.version).toBe('2.1.0');
+    expect(await findCompatible(t.db, '2.0.0', '2.3.0')).toBeNull();
+    expect(await findCompatible(t.db, '2.2.0')).toBeNull();
+    expect(await findCompatible(t.db, '2.1.0', '2.1.0')).toBeNull();
+    expect(await findCompatible(t.db, null)).toBeNull();
   });
 });

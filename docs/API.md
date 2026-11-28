@@ -491,8 +491,9 @@ Device object (`GET /devices/:id`, items of `GET /devices`):
 - `open_outage` is an outage item (the shape of `GET /devices/:id/outages`
   items) or `null`.
 - `telemetry.reset_reason` is the reset reason of the current boot.
-- Until OTA ships (M11), `firmware.available` and `firmware.update` are
-  `null`.
+- `firmware.available` is the newest published `STABLE` version above the
+  device's, or `null` (unknown firmware included). `firmware.update` is
+  the device's latest update attempt of any status, or `null`.
 
 `PATCH /devices/:id` accepts any subset of `name` and `settings`.
 Validation:
@@ -536,15 +537,18 @@ links and queued notifications for the device.
 | GET    | `/firmware/images/:version/factory.bin` | none      | public | Factory image for browser flashing           |
 
 `POST /devices/:id/firmware-update` body `{ "version": "2.1.0" }`
-(optional, default latest compatible) → `202` with the `update` object.
+(optional, default `firmware.available`) → `202` with the `update` object
+(`status: "QUEUED"`, `window_ends_at: null`).
 
 - Queues a new attempt. Next ping returns `X-Firmware-Update: pending`.
 - Also used to retry a failed or timed-out version explicitly.
-- `409 conflict` if an attempt is already installing, or the version is
-  not compatible.
+- `409 conflict` if there is no compatible version, the version is not
+  published, `STABLE` and newer than the device's, or an attempt is
+  already `QUEUED` or `INSTALLING`.
 
-`DELETE` cancels a queued attempt that has not started. `409` once
-installing.
+`DELETE /devices/:id/firmware-update` → `204` cancels the `QUEUED` attempt
+(status `CANCELLED`). `409 conflict` once `INSTALLING`, `404 not_found`
+when nothing is queued.
 
 `GET /firmware/manifest.json` is the ESP Web Tools manifest for browser
 flashing. It points at the newest published `STABLE` release by

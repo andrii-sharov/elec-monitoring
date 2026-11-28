@@ -7,7 +7,9 @@ import { createTestDb, type TestDb } from '../../../test/db.ts';
 import { createDevice, pairDevice } from '../../../test/devices.ts';
 import { FakeClock } from '../../../test/fakes.ts';
 import { addViewer, seedInvite } from '../../../test/sharing.ts';
-import { appUser, device } from '../../db/schema/index.ts';
+import { appUser, device, firmwareRelease } from '../../db/schema/index.ts';
+import { versionCode } from '../../firmware/releases.ts';
+import { queueInstall } from '../../ota/install.ts';
 import type { User } from '../auth/middleware.ts';
 
 let t: TestDb;
@@ -29,13 +31,14 @@ let f: Fixture;
 
 beforeEach(async () => {
   await t.db.delete(appUser);
+  await t.db.delete(firmwareRelease);
   clock = new FakeClock(new Date('2026-11-21T16:42:00Z'));
   const users = {
     owner: await createUser(t.db, { email: 'john@example.com', name: 'John' }),
     viewer: await createUser(t.db, { email: 'mary@example.com', name: 'Mary' }),
     stranger: await createUser(t.db, { email: 'pete@example.com', name: 'Pete' }),
   };
-  const { device: paired } = await pairDevice(t.db, users.owner.id);
+  const { device: paired } = await pairDevice(t.db, users.owner.id, { fwVersion: '2.1.0' });
   await addViewer(t.db, paired.id, users.viewer.id);
   const auth = {} as Record<Role, string>;
   for (const role of ['owner', 'viewer', 'stranger'] as const) {
@@ -56,6 +59,18 @@ type Row = {
 };
 
 const errorCodeFor: Record<number, string | undefined> = { 403: 'forbidden', 404: 'not_found' };
+
+async function seedRelease() {
+  await t.db.insert(firmwareRelease).values({
+    version: '2.2.0',
+    versionCode: versionCode('2.2.0'),
+    sizeBytes: 100,
+    sha256: Buffer.alloc(32),
+    signature: Buffer.from([1]),
+    imagePath: '2.2.0',
+    publishedAt: clock.now(),
+  });
+}
 
 const matrix: Record<string, Row> = {
   'GET device': {
@@ -82,6 +97,27 @@ const matrix: Record<string, Row> = {
   'POST rotate-token': {
     method: 'post',
     path: (c) => `/api/v1/devices/${c.deviceId}/rotate-token`,
+    expect: { owner: 204, viewer: 403, stranger: 404 },
+  },
+  'POST firmware-update': {
+    method: 'post',
+    path: (c) => `/api/v1/devices/${c.deviceId}/firmware-update`,
+    setup: async () => {
+      await seedRelease();
+    },
+    expect: { owner: 202, viewer: 403, stranger: 404 },
+  },
+  'DELETE firmware-update': {
+    method: 'delete',
+    path: (c) => `/api/v1/devices/${c.deviceId}/firmware-update`,
+    setup: async (c) => {
+      await seedRelease();
+      await queueInstall(t.db, {
+        deviceId: c.deviceId,
+        userId: c.users.owner.id,
+        now: clock.now(),
+      });
+    },
     expect: { owner: 204, viewer: 403, stranger: 404 },
   },
   'GET outages': {

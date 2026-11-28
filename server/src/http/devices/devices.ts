@@ -18,6 +18,7 @@ import { getAccessibleDevice } from '../../devices/access.ts';
 import { PAIRING_CODE_TTL_MS, hashPairingCode, newPairingCode } from '../../devices/credentials.ts';
 import { findDeviceView, findDeviceViews } from '../../devices/queries.ts';
 import { applySettingsPatch } from '../../devices/settings.ts';
+import { latestPublished } from '../../firmware/releases.ts';
 import { offAlertDueAt } from '../../notifications/rules.ts';
 import type { AppDeps } from '../app.ts';
 import { getAuth, requireUser, requireVerified } from '../auth/middleware.ts';
@@ -206,7 +207,7 @@ export function devicesRouter(deps: AppDeps): Router {
     });
     const view = await findDeviceView(db, id, 'OWNER');
     res.status(201).json({
-      device: toDevice(view!),
+      device: toDevice(view!, await latestPublished(db)),
       pairing_code: pairing.code,
       pairing_code_expires_at: pairing.expiresAt.toISOString(),
     });
@@ -226,7 +227,7 @@ export function devicesRouter(deps: AppDeps): Router {
     );
     const view = await findDeviceView(db, deviceIdParam(req), role);
     if (!view) throw new HttpError(404, 'not_found', 'Device not found');
-    res.json(toDevice(view));
+    res.json(toDevice(view, await latestPublished(db)));
   });
 
   router.patch('/api/v1/devices/:id', auth, async (req, res) => {
@@ -246,7 +247,7 @@ export function devicesRouter(deps: AppDeps): Router {
       }
       return access.role;
     });
-    res.json(toDevice((await findDeviceView(db, id, role))!));
+    res.json(toDevice((await findDeviceView(db, id, role))!, await latestPublished(db)));
   });
 
   router.post('/api/v1/devices/:id/pairing-code', auth, async (req, res) => {

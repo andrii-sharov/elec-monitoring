@@ -1,20 +1,29 @@
 import type { DeviceRole, ResetReason } from '@elec/shared';
-import { and, asc, eq, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { Executor } from '../db/client.ts';
-import { device, deviceBoot, deviceViewer, outage } from '../db/schema/index.ts';
+import {
+  device,
+  deviceBoot,
+  deviceViewer,
+  firmwareRelease,
+  firmwareUpdateAttempt,
+  outage,
+} from '../db/schema/index.ts';
 import type { DeviceRow } from './access.ts';
 
 export type OutageRow = typeof outage.$inferSelect;
+export type AttemptRow = typeof firmwareUpdateAttempt.$inferSelect;
 
 export type DeviceView = {
   device: DeviceRow;
   role: DeviceRole;
   resetReason: ResetReason | null;
   openOutage: OutageRow | null;
+  lastUpdate: { attempt: AttemptRow; version: string } | null;
 };
 
 async function selectViews(db: Executor, where: SQL | undefined) {
-  return db
+  const rows = await db
     .select({ device, resetReason: deviceBoot.resetReason, openOutage: outage })
     .from(device)
     .leftJoin(
@@ -24,6 +33,18 @@ async function selectViews(db: Executor, where: SQL | undefined) {
     .leftJoin(outage, and(eq(outage.deviceId, device.id), isNull(outage.endedAt)))
     .where(where)
     .orderBy(asc(device.createdAt), asc(device.id));
+  return rows.map((row) => ({ ...row, lastUpdate: null }));
+}
+
+async function findLastUpdate(db: Executor, deviceId: string): Promise<DeviceView['lastUpdate']> {
+  const [row] = await db
+    .select({ attempt: firmwareUpdateAttempt, version: firmwareRelease.version })
+    .from(firmwareUpdateAttempt)
+    .innerJoin(firmwareRelease, eq(firmwareRelease.id, firmwareUpdateAttempt.releaseId))
+    .where(eq(firmwareUpdateAttempt.deviceId, deviceId))
+    .orderBy(desc(firmwareUpdateAttempt.createdAt))
+    .limit(1);
+  return row ?? null;
 }
 
 export async function findDeviceView(
@@ -32,7 +53,8 @@ export async function findDeviceView(
   role: DeviceRole,
 ): Promise<DeviceView | null> {
   const [row] = await selectViews(db, eq(device.id, deviceId));
-  return row ? { ...row, role } : null;
+  if (!row) return null;
+  return { ...row, role, lastUpdate: await findLastUpdate(db, deviceId) };
 }
 
 export async function findDeviceViews(db: Executor, userId: string): Promise<DeviceView[]> {

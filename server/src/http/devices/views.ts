@@ -1,5 +1,6 @@
-import type { Device, DeviceListItem, OutageItem } from '@elec/shared/api';
-import type { DeviceView, OutageRow } from '../../devices/queries.ts';
+import type { Device, DeviceListItem, FirmwareUpdate, OutageItem } from '@elec/shared/api';
+import type { AttemptRow, DeviceView, OutageRow } from '../../devices/queries.ts';
+import { availableVersion, type FirmwareReleaseRow } from '../../firmware/releases.ts';
 
 function hhmm(time: string | null): string | null {
   return time === null ? null : time.slice(0, 5);
@@ -15,6 +16,17 @@ export function toOutageItem(row: OutageRow): OutageItem {
     cause: row.cause,
     kind: row.kind,
     ota_attempt_id: row.otaAttemptId,
+  };
+}
+
+export function toFirmwareUpdate(attempt: AttemptRow, version: string): FirmwareUpdate {
+  return {
+    attempt_id: attempt.id,
+    version,
+    status: attempt.status as FirmwareUpdate['status'],
+    window_ends_at: attempt.windowEndsAt?.toISOString() ?? null,
+    outcome: attempt.outcome,
+    finished_at: attempt.finishedAt?.toISOString() ?? null,
   };
 }
 
@@ -43,7 +55,7 @@ export function toDeviceListItem(view: DeviceView): DeviceListItem {
   };
 }
 
-export function toDevice(view: DeviceView): Device {
+export function toDevice(view: DeviceView, latest: FirmwareReleaseRow | null): Device {
   const d = view.device;
   return {
     ...toDeviceListItem(view),
@@ -53,6 +65,10 @@ export function toDevice(view: DeviceView): Device {
       applied_version: d.appliedSettingsVersion,
       pending: d.appliedSettingsVersion !== d.settingsVersion,
     },
-    firmware: { version: d.fwVersion, available: null, update: null },
+    firmware: {
+      version: d.fwVersion,
+      available: availableVersion(latest, d.fwVersion),
+      update: view.lastUpdate && toFirmwareUpdate(view.lastUpdate.attempt, view.lastUpdate.version),
+    },
   };
 }
