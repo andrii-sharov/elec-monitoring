@@ -399,9 +399,9 @@ spanning bucket edges, and an open outage. 👤 Check the charts.
 **Goal:** platform staff see health, devices and the notification queue.
 **Spec:** P §9 Admin pages · A §5 · D §8.
 
-- [ ] Admin endpoints (A §5) behind `requireAdmin`, not in OpenAPI; 5xx counter (Q11)
-- [ ] Script to grant and revoke `is_admin`
-- [ ] Admin pages at `/admin` in the client (read-only, lazy chunk)
+- [x] Admin endpoints (A §5) behind `requireAdmin`, not in OpenAPI; 5xx counter (Q11)
+- [x] Script to grant and revoke `is_admin`
+- [x] Admin pages at `/admin` in the client (read-only, lazy chunk)
 
 **Done when:** every admin route rejects anonymous and non-admin callers
 (test), and admin code is not in the main client chunk. 👤 Browse

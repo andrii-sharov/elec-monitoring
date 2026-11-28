@@ -1,6 +1,6 @@
 import type { AdminDeviceDetail } from '@elec/shared/api';
 import { RotateCw } from 'lucide-react';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { isApiError } from '@/api/errors';
@@ -98,11 +98,9 @@ function Detail({ device }: { device: AdminDeviceDetail }) {
             <p className="text-sm text-muted-foreground">{t('app.admin.device.noUpdates')}</p>
           ) : (
             <ul className="flex flex-col divide-y">
-              {device.recent_updates.map((update, index) => (
+              {device.recent_updates.map((update) => (
                 <li
                   key={update.id}
-                  data-motion="enter"
-                  style={{ '--i': index } as CSSProperties}
                   className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm first:pt-0 last:pb-0"
                 >
                   <span className="font-mono">{update.to_version}</span>
@@ -126,13 +124,8 @@ function Detail({ device }: { device: AdminDeviceDetail }) {
           <p className="text-sm text-muted-foreground">{t('app.admin.device.noOutages')}</p>
         ) : (
           <ul className="flex flex-col divide-y">
-            {device.recent_outages.map((outage, index) => (
-              <li
-                key={outage.id}
-                data-motion="enter"
-                style={{ '--i': index } as CSSProperties}
-                className="flex flex-col gap-1 py-2 text-sm first:pt-0 last:pb-0"
-              >
+            {device.recent_outages.map((outage) => (
+              <li key={outage.id} className="flex flex-col gap-1 py-2 text-sm first:pt-0 last:pb-0">
                 {outage.ended_at ? (
                   <MomentRange from={outage.started_at} to={outage.ended_at} />
                 ) : (

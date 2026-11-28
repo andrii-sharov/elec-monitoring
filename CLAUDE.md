@@ -93,8 +93,8 @@ test file run locally.
   - `client/src/components/ui/consistency.test.ts` enforces this. It
     rejects Base UI imports, raw form elements and hand-rolled
     popup or pressed-state classes outside `components/ui`.
-- `shared/` is an npm workspace for code used by the server and both React
-  apps: the translation dictionaries and shared enums.
+- `shared/` is an npm workspace for code used by the server and the client:
+  the translation dictionaries and shared enums.
 - Generate the public OpenAPI document from API schemas and serve it through
   Swagger UI. Keep Ukrainian, English and Russian translations in keyed
   dictionaries in `shared/`.

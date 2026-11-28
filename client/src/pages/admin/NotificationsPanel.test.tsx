@@ -34,11 +34,11 @@ test('an empty failure list shows the empty message', async () => {
   expect(await screen.findByText('No failed deliveries in the last 24 hours.')).toBeInTheDocument();
 });
 
-test('a single attempt reads in the singular', async () => {
+test('the attempts count is label-first', async () => {
   renderPanel(
     adminNotificationsFixture({
       recent_failures: [{ ...adminNotificationsFixture().recent_failures[0]!, attempts: 1 }],
     }),
   );
-  expect(await screen.findByText('1 attempt')).toBeInTheDocument();
+  expect(await screen.findByText('Attempts: 1')).toBeInTheDocument();
 });

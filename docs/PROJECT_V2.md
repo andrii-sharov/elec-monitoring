@@ -154,9 +154,9 @@ only sends emails.
   login page.
 - "Log out everywhere" in account settings.
 - Use HTTPS custom domains under a shared parent domain for the apps and
-  API (see §12). The refresh cookie stays scoped to the API host. Both apps
-  send credentialed auth requests, and the API allows credentials only from
-  the explicit app origins for that environment.
+  API (see §12). The refresh cookie stays scoped to the API host. The client
+  sends credentialed auth requests from the client origin, and the API
+  allows credentials only from that origin for the environment.
 
 ### Emails (Resend)
 

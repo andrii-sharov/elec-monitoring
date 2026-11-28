@@ -17,17 +17,8 @@ function placeholders(text: string): string[] {
   return [...text.matchAll(/\{\{\s*(\w+)[^}]*\}\}/g)].map((m) => m[1] ?? '').toSorted();
 }
 
-function withoutPluralForms(entries: Map<string, string>): Map<string, string> {
-  const out = new Map<string, string>();
-  for (const [key, value] of entries) {
-    const base = key.replace(/_(zero|one|two|few|many|other)$/, '');
-    if (!out.has(base) || key.endsWith('_other')) out.set(base, value);
-  }
-  return out;
-}
-
 const flat = Object.fromEntries(
-  languages.map((lng) => [lng, withoutPluralForms(flatten(resources[lng].translation as Tree))]),
+  languages.map((lng) => [lng, flatten(resources[lng].translation as Tree)]),
 );
 const reference = flat.en!;
 

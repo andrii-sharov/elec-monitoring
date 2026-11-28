@@ -381,8 +381,7 @@ export const en = {
         failures: 'Failed deliveries in the last 24 hours: {{count}}',
         recent: 'Recent failures',
         noFailures: 'No failed deliveries in the last 24 hours.',
-        attempts_one: '{{count}} attempt',
-        attempts_other: '{{count}} attempts',
+        attempts: 'Attempts: {{count}}',
         noError: 'No error recorded',
       },
       devices: {
@@ -1033,7 +1032,3 @@ export const en = {
 };
 
 export type Dictionary = typeof en;
-
-export type PluralForms = {
-  app: { admin: { notifications: { attempts_few: string; attempts_many: string } } };
-};

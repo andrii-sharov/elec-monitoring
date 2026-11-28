@@ -8,7 +8,7 @@
 
 **Tech Stack:** unchanged (server: Node 26, Express 5, Drizzle + Drizzle Kit, Zod, Vitest + PGlite + supertest; client: React 19, React Router 8 `lazy` routes, TanStack Query 5, `components/ui`, Vitest + Testing Library + MSW). No new dependencies.
 
-**Spec:** [ROADMAP.md § M10](../ROADMAP.md#m10--admin-app) · [PROJECT_V2.md](../PROJECT_V2.md) §2, §9 Admin app, §12, §13 · [API.md](../API.md) §3, §5 · [DATABASE.md](../DATABASE.md) §7 `delivery`, §8, §10 Cleanup.
+**Spec:** [ROADMAP.md § M10](../ROADMAP.md#m10--admin-pages) · [PROJECT_V2.md](../PROJECT_V2.md) §2, §9 Admin pages, §12, §13 · [API.md](../API.md) §3, §5 · [DATABASE.md](../DATABASE.md) §7 `delivery`, §8, §10 Cleanup.
 
 ## Global Constraints
 

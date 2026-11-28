@@ -1,6 +1,6 @@
-import type { Dictionary, PluralForms } from './en.ts';
+import type { Dictionary } from './en.ts';
 
-export const ru: Dictionary & PluralForms = {
+export const ru: Dictionary = {
   common: {
     appName: 'Монитор электричества',
     greeting: 'Здравствуйте, {{name}}',
@@ -399,10 +399,7 @@ export const ru: Dictionary & PluralForms = {
         failures: 'Неудачных доставок за последние 24 часа: {{count}}',
         recent: 'Последние неудачи',
         noFailures: 'За последние 24 часа неудачных доставок нет.',
-        attempts_one: '{{count}} попытка',
-        attempts_few: '{{count}} попытки',
-        attempts_many: '{{count}} попыток',
-        attempts_other: '{{count}} попытки',
+        attempts: 'Попытки: {{count}}',
         noError: 'Ошибка не записана',
       },
       devices: {

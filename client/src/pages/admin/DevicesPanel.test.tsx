@@ -1,16 +1,12 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { adminDeviceFixture, adminSummaryFixture, meFixture } from '../../../test/fixtures.ts';
 import { renderRoute } from '../../../test/render.tsx';
 import { server } from '../../../test/server.ts';
 
 const base = 'http://localhost:3000';
 const admin = meFixture({ is_admin: true });
-
-beforeEach(() => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-});
 
 afterEach(() => {
   vi.useRealTimers();
@@ -43,15 +39,21 @@ test('chips show counts per state and a click filters by that state', async () =
 });
 
 test('typing sends one request after 300 ms, not one per key', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const requests = serve();
-  const { user, router } = renderRoute('/admin?tab=devices', { me: admin });
-  await screen.findByText('Home');
+  const { router } = renderRoute('/admin?tab=devices', { me: admin });
+  await vi.waitFor(() => expect(screen.getByText('Home')).toBeInTheDocument());
   const before = requests.length;
-  await user.type(screen.getByRole('searchbox'), 'home');
+  const box = screen.getByRole('searchbox');
+  for (const partial of ['h', 'ho', 'hom', 'home']) {
+    fireEvent.change(box, { target: { value: partial } });
+    await act(() => vi.advanceTimersByTimeAsync(100));
+  }
   expect(requests.length).toBe(before);
-  await act(() => vi.advanceTimersByTime(300));
+  await act(() => vi.advanceTimersByTimeAsync(300));
   await vi.waitFor(() => expect(requests.length).toBe(before + 1));
-  expect(requests.at(-1)?.searchParams.get('q')).toBe('home');
+  const queries = requests.slice(before).map((url) => url.searchParams.get('q'));
+  expect(queries).toEqual(['home']);
   expect(router.state.location.search).toContain('q=home');
 });
 
