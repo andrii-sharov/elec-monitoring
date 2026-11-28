@@ -1,6 +1,6 @@
 # Neon Grid
 
-Client and admin app theme, from [`assets/BRAND.md`](../assets/BRAND.md).
+Client app theme, admin pages included, from [`assets/BRAND.md`](../assets/BRAND.md).
 Dark is the default; the user can pick dark, light or system in Account →
 Appearance (saved in `localStorage['em.theme']`).
 

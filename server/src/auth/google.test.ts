@@ -8,7 +8,6 @@ const secret = testConfig.jwtSecret;
 const state: OAuthState = {
   state: 'state-1',
   codeVerifier: 'verifier-1',
-  app: 'ADMIN',
   intent: 'LINK',
   userId: 'user-1',
 };

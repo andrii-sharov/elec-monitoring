@@ -64,9 +64,9 @@ test file run locally.
   for server-rendered messages. Where the `node` skill suggests
   `node:test` or type stripping, follow this stack instead.
 - `client/` is the planned React app for account and device management.
-  `admin/` is the planned React app for platform monitoring. Both use the
-  same API. Enforce owner, viewer and platform administrator permissions
-  on the server.
+  Admin pages live in `client/src/pages/admin/`, lazy-loaded and shown to
+  platform administrators. Enforce owner, viewer and platform administrator
+  permissions on the server.
 - Client motion: every new or changed screen, section, list and panel in
   `client/` uses the existing motion system from `client/src/styles.css`
   and [theme.md](docs/theme.md). Content that appears gets

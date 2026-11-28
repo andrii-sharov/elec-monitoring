@@ -19,7 +19,7 @@ export const testConfig: Config = {
   port: 0,
   jwtSecret: 'x'.repeat(32),
   encryptionKey: Buffer.alloc(32, 1),
-  urls: { client: 'https://app.test', admin: 'https://admin.test', api: 'https://api.test' },
+  urls: { client: 'https://app.test', api: 'https://api.test' },
   google: { clientId: 'google-client-id', clientSecret: 'google-client-secret' },
   email: { transport: 'log', from: 'Electricity Monitor <noreply@app.test>' },
   trustProxyHops: 0,

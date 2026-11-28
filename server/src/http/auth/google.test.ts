@@ -55,13 +55,13 @@ function callback(query: string, cookie?: string) {
   return cookie ? req.set('Cookie', cookie) : req;
 }
 
-async function runLogin(app_ = 'CLIENT') {
-  const { oauthCookie, state } = await startFlow(`app=${app_}&intent=LOGIN`);
+async function runLogin(query = 'intent=LOGIN') {
+  const { oauthCookie, state } = await startFlow(query);
   return callback(`code=abc&state=${state}`, oauthCookie);
 }
 
 test('start redirects to Google and sets a hardened state cookie', async () => {
-  const { res } = await startFlow('app=ADMIN&intent=LOGIN');
+  const { res } = await startFlow('intent=LOGIN');
   expect(res.status).toBe(302);
   expect(res.headers.location).toMatch(/^https:\/\/accounts\.google\.test\/auth\?state=/);
   const cookie = cookieLine(res, 'em_oauth')!;
@@ -73,15 +73,14 @@ test('start redirects to Google and sets a hardened state cookie', async () => {
 });
 
 test('start rejects a bad query', async () => {
-  expect((await startFlow('app=https://evil.test&intent=LOGIN')).res.status).toBe(400);
-  expect((await startFlow('app=CLIENT&intent=NOPE')).res.status).toBe(400);
-  expect((await startFlow('intent=LOGIN')).res.status).toBe(400);
+  expect((await startFlow('intent=NOPE')).res.status).toBe(400);
+  expect((await startFlow('app=CLIENT')).res.status).toBe(400);
 });
 
 test('LOGIN with a new identity creates a verified Google account and signs in', async () => {
-  const res = await runLogin('ADMIN');
+  const res = await runLogin();
   expect(res.status).toBe(302);
-  expect(res.headers.location).toBe('https://admin.test/auth/google');
+  expect(res.headers.location).toBe('https://app.test/auth/google');
 
   const [user] = await t.db.select().from(appUser);
   expect(user).toMatchObject({
@@ -97,10 +96,15 @@ test('LOGIN with a new identity creates a verified Google account and signs in',
   const refreshCookie = cookieLine(res, 'em_refresh')!.split(';')[0]!;
   const refresh = await request(app())
     .post('/api/auth/refresh')
-    .set('Origin', 'https://admin.test')
+    .set('Origin', 'https://app.test')
     .set('Cookie', refreshCookie);
   expect(refresh.status).toBe(200);
   expect(refresh.body.user.google_linked).toBe(true);
+});
+
+test('an old app=ADMIN link still lands on the client', async () => {
+  const res = await runLogin('app=ADMIN&intent=LOGIN');
+  expect(res.headers.location).toBe('https://app.test/auth/google');
 });
 
 test('a new identity without a name falls back to the email local part', async () => {
@@ -152,10 +156,7 @@ test('LOGIN with an unverified Google email changes nothing', async () => {
 test('LINK attaches Google to the signed-in user without a new session', async () => {
   const user = await createUser(t.db);
   const { refreshToken } = await signIn({ db: t.db, clock, config: testConfig }, user.id);
-  const { oauthCookie, state } = await startFlow(
-    'app=CLIENT&intent=LINK',
-    `em_refresh=${refreshToken}`,
-  );
+  const { oauthCookie, state } = await startFlow('intent=LINK', `em_refresh=${refreshToken}`);
   const res = await callback(`code=abc&state=${state}`, oauthCookie);
   expect(res.headers.location).toBe('https://app.test/auth/google');
   const [row] = await t.db.select().from(appUser).where(eq(appUser.id, user.id));
@@ -164,7 +165,7 @@ test('LINK attaches Google to the signed-in user without a new session', async (
 });
 
 test('LINK without a refresh cookie redirects with google_failed', async () => {
-  const { res } = await startFlow('app=CLIENT&intent=LINK');
+  const { res } = await startFlow('intent=LINK');
   expect(res.status).toBe(302);
   expect(res.headers.location).toBe('https://app.test/auth/google?error=google_failed');
 });
@@ -177,10 +178,7 @@ test('LINK refuses a Google account that belongs to someone else', async () => {
   });
   const user = await createUser(t.db);
   const { refreshToken } = await signIn({ db: t.db, clock, config: testConfig }, user.id);
-  const { oauthCookie, state } = await startFlow(
-    'app=CLIENT&intent=LINK',
-    `em_refresh=${refreshToken}`,
-  );
+  const { oauthCookie, state } = await startFlow('intent=LINK', `em_refresh=${refreshToken}`);
   const res = await callback(`code=abc&state=${state}`, oauthCookie);
   expect(res.headers.location).toBe('https://app.test/auth/google?error=google_account_in_use');
 });
@@ -188,16 +186,13 @@ test('LINK refuses a Google account that belongs to someone else', async () => {
 test('LINK refuses when the user already has another Google account', async () => {
   const user = await createUser(t.db, { googleSub: 'google-sub-other' });
   const { refreshToken } = await signIn({ db: t.db, clock, config: testConfig }, user.id);
-  const { oauthCookie, state } = await startFlow(
-    'app=CLIENT&intent=LINK',
-    `em_refresh=${refreshToken}`,
-  );
+  const { oauthCookie, state } = await startFlow('intent=LINK', `em_refresh=${refreshToken}`);
   const res = await callback(`code=abc&state=${state}`, oauthCookie);
   expect(res.headers.location).toBe('https://app.test/auth/google?error=google_already_linked');
 });
 
 test('a callback that cannot be trusted redirects to the client with google_failed', async () => {
-  const { oauthCookie, state } = await startFlow('app=CLIENT&intent=LOGIN');
+  const { oauthCookie, state } = await startFlow('intent=LOGIN');
   const failed = 'https://app.test/auth/google?error=google_failed';
 
   const noCookie = await callback(`code=abc&state=${state}`);
@@ -220,7 +215,7 @@ test('a callback that cannot be trusted redirects to the client with google_fail
 });
 
 test('an expired state cookie redirects with google_failed', async () => {
-  const { oauthCookie, state } = await startFlow('app=ADMIN&intent=LOGIN');
+  const { oauthCookie, state } = await startFlow('intent=LOGIN');
   clock.advance(601_000);
   const res = await callback(`code=abc&state=${state}`, oauthCookie);
   expect(res.headers.location).toBe('https://app.test/auth/google?error=google_failed');
@@ -289,7 +284,7 @@ test('Google sign-in to a verified account leaves pending invites alone', async 
 async function linkAs(userId: string) {
   const { refreshToken } = await signIn({ db: t.db, clock, config: testConfig }, userId);
   const cookie = `em_refresh=${refreshToken}`;
-  const { oauthCookie, state } = await startFlow('app=CLIENT&intent=LINK', cookie);
+  const { oauthCookie, state } = await startFlow('intent=LINK', cookie);
   return callback(`code=abc&state=${state}`, oauthCookie);
 }
 

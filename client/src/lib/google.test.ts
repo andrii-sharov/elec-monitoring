@@ -15,9 +15,7 @@ afterEach(() => {
 
 test('startGoogle stores the state and navigates to the API', () => {
   startGoogle('LOGIN', '/devices/d1');
-  expect(assign).toHaveBeenCalledWith(
-    'http://localhost:3000/api/auth/google?app=CLIENT&intent=LOGIN',
-  );
+  expect(assign).toHaveBeenCalledWith('http://localhost:3000/api/auth/google?intent=LOGIN');
   expect(takeGoogleState()).toEqual({ intent: 'LOGIN', next: '/devices/d1' });
 });
 

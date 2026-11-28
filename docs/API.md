@@ -16,9 +16,9 @@ marker once a proposal is accepted.
 | Prefix                        | Callers                   | Auth                               |
 | ----------------------------- | ------------------------- | ---------------------------------- |
 | `/api/v1/device/*`            | ESP devices (v2 firmware) | Device token (claim: pairing code) |
-| `/api/auth/*`                 | Client and admin apps     | Credentials, refresh cookie        |
+| `/api/auth/*`                 | Client app                | Credentials, refresh cookie        |
 | `/api/v1/*` (other paths)     | Client app                | Access JWT                         |
-| `/api/admin/*` **(proposed)** | Admin app                 | Access JWT + platform admin role   |
+| `/api/admin/*` **(proposed)** | Client app, admin pages   | Access JWT + platform admin role   |
 | `/telegram/webhook/:secret`   | Telegram                  | Secret in path                     |
 | `/health`                     | Render, CI smoke tests    | None                               |
 
@@ -322,8 +322,8 @@ verifies `sha256` and the signature before switching slots.
 
 The refresh token lives in an `httpOnly`, `Secure`, `SameSite=Lax` cookie
 scoped to `api.<domain>`. Apps call auth endpoints with
-`credentials: "include"`. CORS allows credentials only from `CLIENT_URL`
-and `ADMIN_URL`. Cookie-authenticated endpoints (`refresh`, `logout`)
+`credentials: "include"`. CORS allows credentials only from `CLIENT_URL`.
+Cookie-authenticated endpoints (`refresh`, `logout`)
 also check the `Origin` header, because `SameSite` does not block
 requests from sibling subdomains.
 
@@ -342,7 +342,7 @@ Successful sign-in responses set the refresh cookie and return:
 | POST   | `/api/auth/verify-email`        | `token`                                                        | `204`. Unknown, used, expired or wrong-purpose token → `410 expired`                                                                                                                                                                                                                                                                                                     |
 | POST   | `/api/auth/resend-verification` | — (signed in)                                                  | `204`. A verified email, or an account without one, gets `204` and no email                                                                                                                                                                                                                                                                                              |
 | POST   | `/api/auth/login`               | `email` or `phone`, `password`                                 | `200` session. Wrong credentials → `401 invalid_credentials`                                                                                                                                                                                                                                                                                                             |
-| GET    | `/api/auth/google`              | query `app=CLIENT\|ADMIN`, `intent=LOGIN\|LINK`                | `302` to Google with PKCE and `state`                                                                                                                                                                                                                                                                                                                                    |
+| GET    | `/api/auth/google`              | query `intent=LOGIN\|LINK`                                     | `302` to Google with PKCE and `state`                                                                                                                                                                                                                                                                                                                                    |
 | GET    | `/api/auth/google/callback`     | from Google                                                    | `302` to `<app origin>/auth/google`, with the refresh cookie set on `LOGIN`. The app then calls `refresh`. On failure the redirect adds `?error=` (see below)                                                                                                                                                                                                            |
 | POST   | `/api/auth/refresh`             | cookie                                                         | `200` session, rotates the cookie. Token reused within 10 s → `409 conflict` (the parallel request already set the new cookie; retry once). Reused after 10 s → revoke session, `401`                                                                                                                                                                                    |
 | POST   | `/api/auth/logout`              | cookie                                                         | `204`, clears the cookie                                                                                                                                                                                                                                                                                                                                                 |
@@ -376,7 +376,7 @@ finds the user from the refresh cookie, which the browser sends on the
 top-level `GET` because the cookie path is `/api/auth`.
 
 Google callback redirect targets come from an allowlist
-(`CLIENT_URL`, `ADMIN_URL`). Never redirect to a URL from the query.
+(`CLIENT_URL`). Never redirect to a URL from the query.
 
 ## 4. Client REST API (`/api/v1`)
 

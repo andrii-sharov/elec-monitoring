@@ -1,4 +1,4 @@
-import { appTargets, googleIntents, type AppTarget } from '@elec/shared';
+import { googleIntents } from '@elec/shared';
 import { eq } from 'drizzle-orm';
 import { Router } from 'express';
 import { generateCodeVerifier, generateState } from 'arctic';
@@ -21,7 +21,7 @@ import { HttpError, errorResponse } from '../errors.ts';
 import { rateLimit } from '../rateLimit.ts';
 import { getAuth, isVerified, requireUser } from './middleware.ts';
 
-const startQuerySchema = z.object({ app: z.enum(appTargets), intent: z.enum(googleIntents) });
+const startQuerySchema = z.object({ intent: z.enum(googleIntents) });
 
 const callbackQuerySchema = z.object({
   code: z.string().optional(),
@@ -66,9 +66,9 @@ export const googlePaths: ZodOpenApiPathsObject = {
     get: {
       summary: 'Google redirects here after consent',
       description:
-        'Redirects to `<app origin>/auth/google`, with `?error=google_failed`, `google_email_unverified`, `google_account_in_use` or `google_already_linked` on failure. Never answers with JSON.',
+        'Redirects to `<client origin>/auth/google`, with `?error=google_failed`, `google_email_unverified`, `google_account_in_use` or `google_already_linked` on failure. Never answers with JSON.',
       requestParams: { query: callbackQuerySchema },
-      responses: redirectResponse('Redirect to the client or admin app'),
+      responses: redirectResponse('Redirect to the client app'),
     },
   },
 };
@@ -76,8 +76,6 @@ export const googlePaths: ZodOpenApiPathsObject = {
 export function googleRouter(deps: AppDeps): Router {
   const router = Router();
   const { db, clock, logger, config, google, rateLimiter } = deps;
-  const appOrigin = (target: AppTarget) =>
-    target === 'ADMIN' ? config.urls.admin : config.urls.client;
 
   async function signInWithGoogle(identity: GoogleIdentity): Promise<Outcome> {
     return db.transaction(async (tx): Promise<Outcome> => {
@@ -150,8 +148,8 @@ export function googleRouter(deps: AppDeps): Router {
     '/api/auth/google',
     rateLimit(rateLimiter, 'google-start', { ip: AUTH_PER_IP }),
     async (req, res) => {
-      const { app, intent } = startQuerySchema.parse(req.query);
-      const origin = appOrigin(app);
+      const { intent } = startQuerySchema.parse(req.query);
+      const origin = config.urls.client;
       let userId: string | undefined;
       if (intent === 'LINK') {
         const token = readRefreshCookie(req);
@@ -167,7 +165,6 @@ export function googleRouter(deps: AppDeps): Router {
       const signed = await signOAuthState(config.jwtSecret, clock, {
         state,
         codeVerifier,
-        app,
         intent,
         userId,
       });
@@ -180,7 +177,7 @@ export function googleRouter(deps: AppDeps): Router {
     const raw = readOAuthCookie(req);
     clearOAuthCookie(res);
     const saved = raw ? await verifyOAuthState(config.jwtSecret, clock, raw) : null;
-    const origin = saved ? appOrigin(saved.app) : config.urls.client;
+    const origin = config.urls.client;
     const fail = (error: GoogleError) => {
       res.redirect(302, `${origin}/auth/google?error=${error}`);
     };

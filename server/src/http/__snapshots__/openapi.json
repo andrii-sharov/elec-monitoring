@@ -981,18 +981,6 @@
         "parameters": [
           {
             "in": "query",
-            "name": "app",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "CLIENT",
-                "ADMIN"
-              ]
-            },
-            "required": true
-          },
-          {
-            "in": "query",
             "name": "intent",
             "schema": {
               "type": "string",
@@ -1078,7 +1066,7 @@
     "/api/auth/google/callback": {
       "get": {
         "summary": "Google redirects here after consent",
-        "description": "Redirects to `<app origin>/auth/google`, with `?error=google_failed`, `google_email_unverified`, `google_account_in_use` or `google_already_linked` on failure. Never answers with JSON.",
+        "description": "Redirects to `<client origin>/auth/google`, with `?error=google_failed`, `google_email_unverified`, `google_account_in_use` or `google_already_linked` on failure. Never answers with JSON.",
         "tags": [
           "Auth"
         ],
@@ -1107,7 +1095,7 @@
         ],
         "responses": {
           "302": {
-            "description": "Redirect to the client or admin app",
+            "description": "Redirect to the client app",
             "headers": {
               "Location": {
                 "required": true,

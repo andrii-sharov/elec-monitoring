@@ -97,7 +97,6 @@ const envSchema = databaseEnvSchema
     JWT_SECRET: z.string().min(32),
     ENCRYPTION_KEY: encryptionKeySchema,
     CLIENT_URL: originUrl,
-    ADMIN_URL: originUrl,
     API_URL: originUrl,
     GOOGLE_CLIENT_ID: z.string().min(1),
     GOOGLE_CLIENT_SECRET: z.string().min(1),
@@ -117,7 +116,7 @@ const envSchema = databaseEnvSchema
     requireResendKey(env, ctx);
   });
 
-export type AppUrls = { client: string; admin: string; api: string };
+export type AppUrls = { client: string; api: string };
 
 export type EmailConfig =
   | { transport: 'resend'; resendApiKey: string; from: string }
@@ -205,7 +204,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     host: data.HOST,
     jwtSecret: data.JWT_SECRET,
     encryptionKey: data.ENCRYPTION_KEY,
-    urls: { client: data.CLIENT_URL, admin: data.ADMIN_URL, api: data.API_URL },
+    urls: { client: data.CLIENT_URL, api: data.API_URL },
     google: {
       clientId: data.GOOGLE_CLIENT_ID,
       clientSecret: data.GOOGLE_CLIENT_SECRET,

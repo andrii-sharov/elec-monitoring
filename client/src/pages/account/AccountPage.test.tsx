@@ -92,7 +92,7 @@ test('Link Google stores the intent and navigates to the API', async () => {
     intent: 'LINK',
     next: '/account?tab=security',
   });
-  expect(assign).toHaveBeenCalledWith(`${base}/api/auth/google?app=CLIENT&intent=LINK`);
+  expect(assign).toHaveBeenCalledWith(`${base}/api/auth/google?intent=LINK`);
 });
 
 test('an unverified account is not offered Link Google', async () => {
@@ -220,7 +220,7 @@ test('Google-only delete asks to sign in again on reauth_required', async () => 
     intent: 'LOGIN',
     next: '/account?tab=danger&confirmDelete=1',
   });
-  expect(assign).toHaveBeenCalledWith(`${base}/api/auth/google?app=CLIENT&intent=LOGIN`);
+  expect(assign).toHaveBeenCalledWith(`${base}/api/auth/google?intent=LOGIN`);
 });
 
 test('?confirmDelete=1 opens the delete dialog', async () => {

@@ -5,7 +5,7 @@ import { HttpError } from './errors.ts';
 
 export function corsMiddleware(urls: AppUrls): RequestHandler {
   return cors({
-    origin: [urls.client, urls.admin],
+    origin: [urls.client],
     credentials: true,
     maxAge: 600,
     exposedHeaders: ['Retry-After'],
@@ -13,7 +13,7 @@ export function corsMiddleware(urls: AppUrls): RequestHandler {
 }
 
 export function requireAppOrigin(urls: AppUrls): RequestHandler {
-  const allowed = new Set([urls.client, urls.admin]);
+  const allowed = new Set([urls.client]);
   return (req, _res, next) => {
     const origin = req.get('Origin');
     if (!origin || !allowed.has(origin)) throw new HttpError(403, 'forbidden', 'Forbidden');

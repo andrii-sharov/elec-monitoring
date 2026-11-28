@@ -36,7 +36,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done · ⛔ blocked
 | M7  | [Phone sign-in via Telegram](#m7--phone-sign-in-via-telegram)                                  | ✅     | M4         | [M07](plans/M07-phone-auth.md) · [M07a](plans/M07a-phone-input.md)                                                                                            |
 | M8  | [Webhooks](#m8--webhooks)                                                                      | ✅     | M4         | [M08](plans/M08-webhooks.md)                                                                                                                                  |
 | M9  | [Statistics](#m9--statistics)                                                                  | 🟡     | M4         | [M09](plans/M09-statistics.md)                                                                                                                                |
-| M10 | [Admin app](#m10--admin-app)                                                                   | ⬜     | M4         | —                                                                                                                                                             |
+| M10 | [Admin pages](#m10--admin-pages)                                                               | 🟡     | M4         | [M10](plans/M10-admin.md)                                                                                                                                     |
 | M11 | [Remote management and OTA](#m11--remote-device-management-and-ota)                            | ⬜     | M4, M5     | —                                                                                                                                                             |
 | M12 | [Launch readiness](#m12--launch-readiness)                                                     | ⬜     | all        | —                                                                                                                                                             |
 | M13 | [Public status links](#m13--public-status-links)                                               | ⬜     | M4         | [M04c §Future](plans/M04c-ui-polish-and-channels.md#future--planning-only-no-code-in-this-milestone)                                                          |
@@ -69,7 +69,7 @@ Open questions from the specs, matched to the milestone they block.
 | Q8  | ✅ Firmware image storage                                                                               | M5            | A §9 Q4, D §12 Q3    | Private Supabase Storage bucket. Browser flashing in M5 already needs it, not only OTA.                                                                                                                                                                                                                                                                                                                                          |
 | Q9  | ✅ Who publishes releases, and what "compatible release" means                                          | M5            | A §9 Q3, D §12 Q3    | CI job on a firmware tag builds, signs, adds a draft GitHub release, then publishes it to staging through the release script. Production publishing is added in M12, behind a required reviewer. One board type means every newer `STABLE` release is compatible.                                                                                                                                                                |
 | Q10 | ✅ OTA signature scheme and key custody                                                                 | M5            | P §4                 | ECDSA P-256 over the image SHA-256. Private key only in CI secrets. Public key compiled into the first firmware.                                                                                                                                                                                                                                                                                                                 |
-| Q11 | Admin "API error rate" source                                                                           | M10           | A §5, D §8           | Each API instance upserts a per-minute 5xx counter row, written only on errors.                                                                                                                                                                                                                                                                                                                                                  |
+| Q11 | ✅ Admin "API error rate" source                                                                        | M10           | A §5, D §8           | Per-minute 5xx counter table `api_error_minute`, 7-day retention (M10).                                                                                                                                                                                                                                                                                                                                                          |
 | Q12 | OTA maintenance window length                                                                           | M11           | P §4 (not specified) | 10 min (matches the A §2 example).                                                                                                                                                                                                                                                                                                                                                                                               |
 | Q13 | Spec fixes: webhook example outage `"id": 123` → UUID (P §7); add `CANCELLED` to `update.status` (A §4) | M8, M11       | A §9, D §12 Q5       | Accept both. ✅ M8: the webhook half, the outage `id` is a UUID. `CANCELLED` stays for M11.                                                                                                                                                                                                                                                                                                                                      |
 | Q14 | Endpoints marked **(proposed)** in API.md                                                               | per milestone | A §9                 | Accept or drop each one in the milestone plan that uses it, then remove the marker. ✅ M1: `resend-verification`, `change-password`, `DELETE /api/auth/google`. ✅ M2: `GET /devices/:id/diagnostics`. ✅ M3: `POST /channels/telegram-link`, `GET /devices/:id/channels`. ✅ M5: `GET /firmware/manifest.json`. ✅ M6: `GET` / `DELETE /devices/:id/invites`, `GET /invites/:token`. ✅ M8: `POST /channels/:id/rotate-secret`. |
@@ -394,18 +394,18 @@ a webhook receiver on staging.
 **Done when:** tests cover a DST change (a zone with DST), an outage
 spanning bucket edges, and an open outage. 👤 Check the charts.
 
-## M10 — Admin app
+## M10 — Admin pages
 
 **Goal:** platform staff see health, devices and the notification queue.
 **Spec:** P §9 Admin app · A §5 · D §8.
-**Needs:** Q11.
 
-- [ ] Admin endpoints (A §5) behind `requireAdmin`, not in OpenAPI
-- [ ] Script to grant `is_admin`
-- [ ] `admin/` app (same stack, read-only) and its Vercel project
+- [ ] Admin endpoints (A §5) behind `requireAdmin`, not in OpenAPI; 5xx counter (Q11)
+- [ ] Script to grant and revoke `is_admin`
+- [ ] Admin pages at `/admin` in the client (read-only, lazy chunk)
 
-**Done when:** every admin route rejects non-admins (test). 👤 Browse
-the admin app on staging.
+**Done when:** every admin route rejects anonymous and non-admin callers
+(test), and admin code is not in the main client chunk. 👤 Browse
+`/admin` on staging as an admin and as a normal user.
 
 ## M11 — Remote device management and OTA
 

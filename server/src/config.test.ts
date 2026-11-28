@@ -35,7 +35,6 @@ const validEnv: NodeJS.ProcessEnv = {
   JWT_SECRET: 'x'.repeat(32),
   ENCRYPTION_KEY: encryptionKey.toString('base64'),
   CLIENT_URL: 'https://example.com',
-  ADMIN_URL: 'https://admin.example.com',
   API_URL: 'https://api.example.com',
   GOOGLE_CLIENT_ID: 'gid',
   GOOGLE_CLIENT_SECRET: 'gsecret',
@@ -56,7 +55,6 @@ test('loads valid env', () => {
     encryptionKey,
     urls: {
       client: 'https://example.com',
-      admin: 'https://admin.example.com',
       api: 'https://api.example.com',
     },
     google: { clientId: 'gid', clientSecret: 'gsecret' },

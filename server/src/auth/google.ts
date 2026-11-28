@@ -1,4 +1,4 @@
-import { appTargets, googleIntents, type AppTarget, type GoogleIntent } from '@elec/shared';
+import { googleIntents, type GoogleIntent } from '@elec/shared';
 import { Google, decodeIdToken } from 'arctic';
 import { SignJWT, jwtVerify } from 'jose';
 import type { Clock } from '../clock.ts';
@@ -57,7 +57,6 @@ export function createGoogleClient(config: Config): GoogleClient {
 export type OAuthState = {
   state: string;
   codeVerifier: string;
-  app: AppTarget;
   intent: GoogleIntent;
   userId?: string;
 };
@@ -71,7 +70,6 @@ export async function signOAuthState(
   return new SignJWT({
     st: value.state,
     cv: value.codeVerifier,
-    app: value.app,
     intent: value.intent,
     uid: value.userId,
   })
@@ -93,12 +91,11 @@ export async function verifyOAuthState(
       audience: STATE_AUDIENCE,
       currentDate: clock.now(),
     });
-    const app = appTargets.find((target) => target === payload.app);
     const intent = googleIntents.find((value) => value === payload.intent);
-    if (typeof payload.st !== 'string' || typeof payload.cv !== 'string' || !app || !intent) {
+    if (typeof payload.st !== 'string' || typeof payload.cv !== 'string' || !intent) {
       return null;
     }
-    const base = { state: payload.st, codeVerifier: payload.cv, app, intent };
+    const base = { state: payload.st, codeVerifier: payload.cv, intent };
     return typeof payload.uid === 'string' ? { ...base, userId: payload.uid } : base;
   } catch {
     return null;

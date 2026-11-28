@@ -13,7 +13,7 @@ type GoogleState = { intent: GoogleIntent; next: string };
 
 export function startGoogle(intent: GoogleIntent, next: string = defaultNext[intent]): void {
   sessionStorage.setItem(storageKey, JSON.stringify({ intent, next }));
-  window.location.assign(`${apiUrl()}/api/auth/google?app=CLIENT&intent=${intent}`);
+  window.location.assign(`${apiUrl()}/api/auth/google?intent=${intent}`);
 }
 
 export function takeGoogleState(): GoogleState | null {

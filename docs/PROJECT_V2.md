@@ -39,13 +39,13 @@ The platform is **free** for all users for now.
 - Statistics: number of outages, total / average downtime, availability
   % per day / week / month. Network-only gaps (same boot) count as
   "no internet", apart from time without power.
-- Separate React apps for users and platform administrators.
+- One React client for users, with admin pages for platform administrators.
 - Remote device settings and signed firmware updates over Wi-Fi (OTA).
 - Ukrainian, English and Russian translations stored by key in the repo.
 
 ### Architecture
 
-- The React client, React admin app, ESP devices and external integrations
+- The React client, ESP devices and external integrations
   connect to one Node.js/Express API. The API enforces access for each caller.
 - PostgreSQL stores accounts, device ownership and sharing, device state and
   settings, outage history, update status and the notification queue.
@@ -125,7 +125,7 @@ only sends emails.
   takeover.
 - New Google accounts get `uk` / `Europe/Kyiv`; the app can `PATCH /me`
   afterwards.
-- The callback redirects to `<app origin>/auth/google`, clean or with
+- The callback redirects to `<client origin>/auth/google`, clean or with
   `?error=`. OAuth state and the PKCE verifier live in a signed 10-minute
   `em_oauth` cookie.
 - A user can have both a password and Google linked.
@@ -896,10 +896,10 @@ Pages:
 
 ### Admin app (React)
 
-A separate app for platform staff uses the same stack as the client app
-and the same Express API. Admin routes
-require a signed-in account with a platform administrator role checked by
-the server. The initial app is read-only and shows:
+Admin pages live in the client app at `/admin`, in a lazy-loaded chunk.
+Only platform administrators see them. A signed-in account with the
+platform administrator role is checked by the server on every admin route.
+The pages are read-only and show:
 
 - Platform health, API errors and background worker status.
 - Device counts by state and a searchable device list with last check-in,
@@ -965,7 +965,6 @@ Rough numbers to plan for:
 | API        | AWS EC2, `systemd` service behind Caddy              |
 | Worker     | AWS EC2, separate `systemd` service on the same host |
 | Client app | Vercel                                               |
-| Admin app  | Vercel (separate project)                            |
 | Database   | Supabase (Postgres)                                  |
 | Emails     | Resend                                               |
 
@@ -978,8 +977,7 @@ Rough numbers to plan for:
   scale to several instances.
 - API and worker share one codebase. Run both directly with Node.js 26 LTS
   on EC2. The initial staging deployment uses `systemd` and Caddy.
-- Each React app has its own Vercel project rooted at `client/` or
-  `admin/`. Configure the SPA fallback to `index.html` for React Router
+- The client has its own Vercel project rooted at `client/`. Configure the SPA fallback to `index.html` for React Router
   deep links; `client/vercel.json` rewrites every path to `/index.html`
   (static files are served first). The manual steps are in
   [deploy/README.md](../deploy/README.md#client-app-on-vercel).
@@ -989,10 +987,10 @@ Rough numbers to plan for:
   `https://staging-app.<domain>`. Preview `*.vercel.app` URLs can't sign
   in, because CORS and the refresh cookie allow only the stable origins.
 - The parent domain `<domain>` is `elec-monitoring.homes`.
-- Custom domains in production: the client app on the apex `https://<domain>`,
-  `https://admin.<domain>` and `https://api.<domain>`; `www.<domain>`
-  redirects to the apex. Staging: `staging-app.<domain>`,
-  `staging-admin.<domain>` and `staging-api.<domain>`. Use these custom
+- Custom domains in production: the client app on the apex `https://<domain>`
+  and `https://api.<domain>`; `www.<domain>`
+  redirects to the apex. Staging: `staging-app.<domain>`
+  and `staging-api.<domain>`. Use these custom
   domains for browser sign-in and refresh so the app and API are same-site.
 - Supabase: use the pooler connection string.
 - Keep staging and production separate. Staging uses its own API,
@@ -1100,7 +1098,6 @@ TELEGRAM_PLATFORM_BOT_USERNAME=... # API, without @
 TELEGRAM_WEBHOOK_SECRET=...        # API, 32-256 chars of A-Z a-z 0-9 _ -
 TELEGRAM_TRANSPORT=telegram        # API and worker; telegram (default) | log
 CLIENT_URL=https://<domain>        # API and worker; origin only, no path
-ADMIN_URL=https://admin.<domain>
 API_URL=https://api.<domain>
 TRUST_PROXY_HOPS=0                 # 1 when Caddy is the only proxy
 PORT=3000
@@ -1142,7 +1139,6 @@ elec-monitoring/
   firmware/
   server/
   client/
-  admin/
   shared/      # npm workspace: translations, enums and API schemas (@elec/shared/api)
 ```
 
@@ -1170,7 +1166,7 @@ client UI.
 - **M7 Phone sign-in via Telegram.**
 - **M8 Webhooks** with delivery log and retries.
 - **M9 Statistics** in API, client app and `/stats` bot command.
-- **M10 Admin app:** read-only monitoring of the API, worker, devices and
+- **M10 Admin pages:** read-only monitoring of the API, worker, devices and
   notification queue.
 - **M11 Remote device management:** settings sync, signed manual and
   automatic OTA, separate update signals, rollback and maintenance

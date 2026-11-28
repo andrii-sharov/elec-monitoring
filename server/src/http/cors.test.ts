@@ -13,6 +13,14 @@ test('preflight from the client app allows credentials', async () => {
   expect(res.headers['access-control-allow-credentials']).toBe('true');
 });
 
+test('preflight from the old admin origin gets no CORS headers', async () => {
+  const res = await request(testApp())
+    .options('/api/auth/refresh')
+    .set('Origin', 'https://admin.test')
+    .set('Access-Control-Request-Method', 'POST');
+  expect(res.headers['access-control-allow-origin']).toBeUndefined();
+});
+
 test('actual requests from the client app expose Retry-After', async () => {
   const res = await request(testApp()).get('/health').set('Origin', 'https://app.test');
   expect(res.headers['access-control-expose-headers']).toContain('Retry-After');
@@ -34,24 +42,23 @@ const guarded = testApp({
   },
 });
 
-test('requireAppOrigin accepts the client and admin origins', async () => {
-  expect(
-    (await request(guarded).post('/test/origin').set('Origin', 'https://admin.test')).status,
-  ).toBe(204);
+test('requireAppOrigin accepts the client origin', async () => {
   expect(
     (await request(guarded).post('/test/origin').set('Origin', 'https://app.test')).status,
   ).toBe(204);
 });
 
-test.each([['https://evil.test'], ['https://app.test.evil.test'], [undefined]])(
-  'requireAppOrigin rejects %s',
-  async (origin) => {
-    const req = request(guarded).post('/test/origin');
-    const res = await (origin ? req.set('Origin', origin) : req);
-    expect(res.status).toBe(403);
-    expect(res.body.error.code).toBe('forbidden');
-  },
-);
+test.each([
+  ['https://evil.test'],
+  ['https://admin.test'],
+  ['https://app.test.evil.test'],
+  [undefined],
+])('requireAppOrigin rejects %s', async (origin) => {
+  const req = request(guarded).post('/test/origin');
+  const res = await (origin ? req.set('Origin', origin) : req);
+  expect(res.status).toBe(403);
+  expect(res.body.error.code).toBe('forbidden');
+});
 
 function ipApp(trustProxyHops: number) {
   return testApp({
