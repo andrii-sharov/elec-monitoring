@@ -171,6 +171,7 @@ export const en = {
       conflict: "This action couldn't be completed. Refresh the page and try again.",
       expired: 'This link or code has expired.',
       rate_limited: 'Too many attempts. Try again later.',
+      range_not_satisfiable: 'The requested file range is not available.',
       invalid_credentials: 'Wrong email, phone or password.',
       reauth_required: "Log in again to confirm it's you.",
       internal: 'Something went wrong on the server. Try again later.',

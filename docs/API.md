@@ -50,21 +50,22 @@ Validation errors add `details`:
 }
 ```
 
-| HTTP | `code`                | When                                                                         |
-| ---- | --------------------- | ---------------------------------------------------------------------------- |
-| 400  | `validation_error`    | Body, query or path fails the schema                                         |
-| 400  | `url_not_allowed`     | A webhook URL that is not public `https` (see Notification channels)         |
-| 401  | `unauthorized`        | Missing, invalid or expired token                                            |
-| 403  | `forbidden`           | Authenticated, but the role does not allow it (e.g. viewer edits settings)   |
-| 401  | `invalid_credentials` | Log in with a wrong email or password (the same answer for both)             |
-| 403  | `invalid_credentials` | A signed-in user's password re-check fails (change password, delete account) |
-| 403  | `reauth_required`     | Google-only account deletes itself more than 5 min after sign-in             |
-| 403  | `not_verified`        | Account without a verified email or phone creates a device                   |
-| 404  | `not_found`           | Missing, or the caller has no access (do not leak existence)                 |
-| 409  | `conflict`            | State does not allow the action (see each endpoint)                          |
-| 410  | `expired`             | Pairing code, invite or email link expired or used                           |
-| 429  | `rate_limited`        | Limit exceeded, with `Retry-After`                                           |
-| 500  | `internal`            | Unexpected error                                                             |
+| HTTP | `code`                  | When                                                                              |
+| ---- | ----------------------- | --------------------------------------------------------------------------------- |
+| 400  | `validation_error`      | Body, query or path fails the schema                                              |
+| 400  | `url_not_allowed`       | A webhook URL that is not public `https` (see Notification channels)              |
+| 401  | `unauthorized`          | Missing, invalid or expired token                                                 |
+| 403  | `forbidden`             | Authenticated, but the role does not allow it (e.g. viewer edits settings)        |
+| 401  | `invalid_credentials`   | Log in with a wrong email or password (the same answer for both)                  |
+| 403  | `invalid_credentials`   | A signed-in user's password re-check fails (change password, delete account)      |
+| 403  | `reauth_required`       | Google-only account deletes itself more than 5 min after sign-in                  |
+| 403  | `not_verified`          | Account without a verified email or phone creates a device                        |
+| 404  | `not_found`             | Missing, or the caller has no access (do not leak existence)                      |
+| 409  | `conflict`              | State does not allow the action (see each endpoint)                               |
+| 410  | `expired`               | Pairing code, invite or email link expired or used                                |
+| 416  | `range_not_satisfiable` | Firmware download `Range` outside the image, with `Content-Range: bytes */<size>` |
+| 429  | `rate_limited`          | Limit exceeded, with `Retry-After`                                                |
+| 500  | `internal`              | Unexpected error                                                                  |
 
 ### Formats
 
@@ -80,37 +81,39 @@ Validation errors add `details`:
 
 ### Rate limits
 
-| Who                             | Limit                          |
-| ------------------------------- | ------------------------------ |
-| Device check-in                 | 20 / min per device            |
-| Client app JWT                  | 120 / min per user             |
-| Auth / claim                    | 10 / min per IP                |
-| Firmware image download         | 20 / min per IP                |
-| Log in                          | 10 / 15 min per email or phone |
-| Sign up, forgot password        | 3 / h per email or phone       |
-| Add phone                       | 3 / h per phone                |
-| Add email                       | 3 / h per user and per email   |
-| Resend verification             | 3 / h per user                 |
-| Device invites                  | 10 / h per user                |
-| Channel test message            | 5 / min per user               |
-| Redeliver                       | 30 / min per user              |
-| Webhook create or URL change    | 10 / min per user              |
-| Change password, delete account | 10 / 15 min per user           |
+| Who                                                                       | Limit                          |
+| ------------------------------------------------------------------------- | ------------------------------ |
+| Device check-in                                                           | 20 / min per device            |
+| Client app JWT                                                            | 120 / min per user             |
+| Auth / claim                                                              | 10 / min per IP                |
+| Firmware image download (public factory image)                            | 20 / min per IP                |
+| Device OTA and settings calls (settings, applied, pending, start, result) | 30 / min per device            |
+| Firmware download by a device                                             | 10 / 10 min per device         |
+| Log in                                                                    | 10 / 15 min per email or phone |
+| Sign up, forgot password                                                  | 3 / h per email or phone       |
+| Add phone                                                                 | 3 / h per phone                |
+| Add email                                                                 | 3 / h per user and per email   |
+| Resend verification                                                       | 3 / h per user                 |
+| Device invites                                                            | 10 / h per user                |
+| Channel test message                                                      | 5 / min per user               |
+| Redeliver                                                                 | 30 / min per user              |
+| Webhook create or URL change                                              | 10 / min per user              |
+| Change password, delete account                                           | 10 / 15 min per user           |
 
 Responses include `Retry-After` on `429`; CORS exposes it to the app origins.
 
 ## 2. Device API
 
-| Method | Path                                              | Purpose                                                 |
-| ------ | ------------------------------------------------- | ------------------------------------------------------- |
-| POST   | `/api/v1/device/claim`                            | Pairing code → device token (once)                      |
-| POST   | `/api/v1/device/ping`                             | `BOOT` or `PING` check-in                               |
-| GET    | `/api/v1/device/settings` **(proposed)**          | Current device settings                                 |
-| POST   | `/api/v1/device/settings/applied` **(proposed)**  | Report applied settings version                         |
-| GET    | `/api/v1/device/updates/pending`                  | Pending OTA attempt and signed release info, if any     |
-| GET    | `/api/v1/device/firmware/:version` **(proposed)** | Download the signed firmware image                      |
-| POST   | `/api/v1/device/updates/:id/start`                | `update_started`, requests the maintenance window       |
-| POST   | `/api/v1/device/updates/:id/result`               | `update_finished`, reports outcome and running firmware |
+| Method | Path                                | Purpose                                                 |
+| ------ | ----------------------------------- | ------------------------------------------------------- |
+| POST   | `/api/v1/device/claim`              | Pairing code → device token (once)                      |
+| POST   | `/api/v1/device/ping`               | `BOOT` or `PING` check-in                               |
+| GET    | `/api/v1/device/settings`           | Current device settings                                 |
+| POST   | `/api/v1/device/settings/applied`   | Report applied settings version                         |
+| GET    | `/api/v1/device/updates/pending`    | Pending OTA attempt and signed release info, if any     |
+| GET    | `/api/v1/device/firmware/:version`  | Download the signed firmware image                      |
+| POST   | `/api/v1/device/updates/:id/start`  | `update_started`, requests the maintenance window       |
+| POST   | `/api/v1/device/updates/:id/result` | `update_finished`, reports outcome and running firmware |
 
 ### `POST /api/v1/device/claim`
 
@@ -193,10 +196,10 @@ Responses:
 
 Response headers on `204`:
 
-| Header                                   | When                                                                                           |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `X-Firmware-Update: pending`             | An install command is queued. Device calls `GET /api/v1/device/updates/pending`                |
-| `X-Settings-Version: <n>` **(proposed)** | Always. If it differs from the applied version, the device calls `GET /api/v1/device/settings` |
+| Header                       | When                                                                                           |
+| ---------------------------- | ---------------------------------------------------------------------------------------------- |
+| `X-Firmware-Update: pending` | An install command is queued. Device calls `GET /api/v1/device/updates/pending`                |
+| `X-Settings-Version: <n>`    | Always. If it differs from the applied version, the device calls `GET /api/v1/device/settings` |
 
 Processing (one transaction, device row locked):
 
@@ -231,7 +234,7 @@ offline:
 Until OTA ships (M11): while `UPDATING`, a check-in updates the live
 fields and keeps the state. `settings_version` is accepted and ignored.
 
-### `GET /api/v1/device/settings` **(proposed)**
+### `GET /api/v1/device/settings`
 
 `200`:
 
@@ -242,7 +245,7 @@ fields and keeps the state. `settings_version` is accepted and ignored.
 Only device-applied settings are returned. Server-side settings
 (thresholds, notification rules) stay on the server.
 
-### `POST /api/v1/device/settings/applied` **(proposed)**
+### `POST /api/v1/device/settings/applied`
 
 ```json
 { "version": 3 }
@@ -270,11 +273,18 @@ current applied one is ignored.
 `204` when there is nothing to install. The device checks after boot or
 reconnect, then about once an hour with jitter.
 
-### `GET /api/v1/device/firmware/:version` **(proposed)**
+### `GET /api/v1/device/firmware/:version`
 
-Streams the signed firmware image (`application/octet-stream`). Supports
-`Range` so the device can resume. Device token required. The device
-verifies `sha256` and the signature before switching slots.
+Streams the signed firmware image (`application/octet-stream`). Device
+token required. Serves published releases only. Supports one
+`Range: bytes=<start>-[<end>]` so the device can resume: `206` with
+`Content-Range`, or `416` (`range_not_satisfiable`) with
+`Content-Range: bytes */<size>`. `Content-Length` is always set. Rate limit:
+10 / 10 min per device. The device verifies `sha256` and the signature
+before switching slots.
+
+In the `pending` payload, `sha256` and `signature` are lowercase hex and
+`url` is `${urls.api}/api/v1/device/firmware/<version>`.
 
 ### `POST /api/v1/device/updates/:id/start`
 
@@ -461,7 +471,7 @@ Device object (`GET /devices/:id`, items of `GET /devices`):
 ```
 
 - `state`: `PENDING` | `ONLINE` | `OFFLINE` | `UPDATING`.
-- `update.status`: `QUEUED` | `INSTALLING` | `FINISHED` | `TIMED_OUT`.
+- `update.status`: `QUEUED` | `INSTALLING` | `FINISHED` | `TIMED_OUT` | `CANCELLED`.
 - `firmware`, `settings_sync` and `telemetry` are hidden in `GET /devices`
   list items to keep it small. The client polls `GET /devices/:id` in
   the add-device wizard until `state` leaves `PENDING`.
@@ -509,13 +519,12 @@ links and queued notifications for the device.
 
 ### Firmware
 
-| Method | Path                                          | Auth      | Role     | Purpose                                      |
-| ------ | --------------------------------------------- | --------- | -------- | -------------------------------------------- |
-| POST   | `/devices/:id/firmware-update`                | signed in | owner    | Queue or explicitly retry a firmware install |
-| DELETE | `/devices/:id/firmware-update` **(proposed)** | signed in | owner    | Cancel a queued install                      |
-| GET    | `/firmware/releases` **(proposed)**           | signed in | any user | Published releases                           |
-| GET    | `/firmware/manifest.json`                     | none      | public   | ESP Web Tools manifest                       |
-| GET    | `/firmware/images/:version/factory.bin`       | none      | public   | Factory image for browser flashing           |
+| Method | Path                                    | Auth      | Role   | Purpose                                      |
+| ------ | --------------------------------------- | --------- | ------ | -------------------------------------------- |
+| POST   | `/devices/:id/firmware-update`          | signed in | owner  | Queue or explicitly retry a firmware install |
+| DELETE | `/devices/:id/firmware-update`          | signed in | owner  | Cancel a queued install                      |
+| GET    | `/firmware/manifest.json`               | none      | public | ESP Web Tools manifest                       |
+| GET    | `/firmware/images/:version/factory.bin` | none      | public | Factory image for browser flashing           |
 
 `POST /devices/:id/firmware-update` body `{ "version": "2.1.0" }`
 (optional, default latest compatible) → `202` with the `update` object.
@@ -1304,7 +1313,7 @@ in PROJECT_V2.md §3–§12. Section numbers below refer to PROJECT_V2.md.
 | §4 Remote configuration: device fetches settings and reports applied | No endpoints, only a sentence                                                   | `GET /api/v1/device/settings`, `POST /api/v1/device/settings/applied`, `X-Settings-Version` ping header |
 | §4 OTA: device downloads the signed image                            | No download location                                                            | `GET /api/v1/device/firmware/:version` (or signed storage URL in `pending`)                             |
 | §4 Browser flashing with ESP Web Tools                               | No manifest or image source                                                     | ✅ `GET /api/v1/firmware/manifest.json`, `GET /api/v1/firmware/images/:version/factory.bin` (M5)        |
-| §9 "Update available" in the client                                  | Nothing lists releases                                                          | `GET /api/v1/firmware/releases`, `firmware.available` in device details                                 |
+| §9 "Update available" in the client                                  | Nothing lists releases                                                          | `firmware.available` in device details (`GET /firmware/releases` dropped in M11)                        |
 | §7 Connect platform Telegram                                         | `POST /channels` covers only webhooks                                           | `POST /channels/telegram-link`                                                                          |
 | §7 Telegram bot webhook                                              | Only in §12                                                                     | Listed in §6 here                                                                                       |
 | §9 Admin pages                                                       | No admin endpoints at all                                                       | §5 here                                                                                                 |

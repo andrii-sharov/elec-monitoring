@@ -12,6 +12,7 @@ export const errorCodes = [
   'conflict',
   'expired',
   'rate_limited',
+  'range_not_satisfiable',
   'invalid_credentials',
   'reauth_required',
   'internal',

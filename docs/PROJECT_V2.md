@@ -363,7 +363,8 @@ firmware releases.
 
 1. The device saves the attempt ID across reboot and sends `update_started`
    with the target version. The API confirms a bounded update window for
-   an online device. Retries reuse the attempt ID and original deadline.
+   an online device. The window is 10 minutes (`OTA_WINDOW_S = 600`) from
+   `update_started`. Retries reuse the attempt ID and original deadline.
    The device starts installation only after receiving an unexpired
    confirmation.
 2. The device pauses `PING` while it downloads the signed image over HTTPS,
@@ -371,7 +372,10 @@ firmware releases.
    reboots. The apps show `UPDATING`. The worker excludes the planned gap
    from outage notifications and statistics.
 3. After local startup checks, the device confirms the new firmware or
-   rolls back. As soon as it can reach the API, it sends `update_finished`
+   rolls back. The new image counts as healthy only when the API answers
+   its `update_finished` (`SUCCEEDED`) with `2xx` within 3 minutes of boot.
+   Then it confirms the image. Otherwise it rolls back, and the old
+   firmware reports `ROLLED_BACK` from its saved record. As soon as it can reach the API, it sends `update_finished`
    with the attempt ID, outcome (`SUCCEEDED`, `FAILED` or `ROLLED_BACK`),
    running version and boot ID. A download or verification failure reports
    `FAILED` while the old firmware is still running. The device keeps the
@@ -386,7 +390,10 @@ firmware releases.
    so the reboot does not register as a power blip.
 5. If no result arrives by the deadline, the device goes `OFFLINE`, the
    user receives an update-specific notification, and unplanned downtime
-   starts at the deadline. A late result can record the outcome and close
+   starts at the deadline. The alert is due immediately: the short-outage
+   threshold and the network pause do not delay it. Webhooks keep
+   `device.offline` and mark the update with `outage.ota_attempt_id`.
+   Telegram uses the `telegram.updateTimeout.*` text. A late result can record the outcome and close
    the matching outage without removing the recorded downtime or changing
    a newer attempt. A normal `BOOT` or `PING` after expiry can also restore
    contact if the result is unavailable.

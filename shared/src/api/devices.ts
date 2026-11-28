@@ -6,6 +6,8 @@ import {
   outageKinds,
   outageTypes,
   resetReasons,
+  updateOutcomes,
+  updateStatuses,
 } from '../enums.ts';
 import { isoDate, limitSchema, page } from './common.ts';
 
@@ -57,6 +59,23 @@ export const outageItemSchema = z
 
 export type OutageItem = z.infer<typeof outageItemSchema>;
 
+export const firmwareUpdateSchema = z
+  .object({
+    attempt_id: z.string(),
+    version: z.string(),
+    status: z.enum(updateStatuses),
+    window_ends_at: isoDate.nullable(),
+    outcome: z.enum(updateOutcomes).nullable(),
+    finished_at: isoDate.nullable(),
+  })
+  .meta({ id: 'FirmwareUpdate' });
+
+export type FirmwareUpdate = z.infer<typeof firmwareUpdateSchema>;
+
+export const firmwareInstallBodySchema = z.strictObject({
+  version: z.string().min(1).max(32).optional(),
+});
+
 export const deviceListItemSchema = z
   .object({
     id: z.string(),
@@ -86,7 +105,7 @@ export const deviceSchema = deviceListItemSchema
     firmware: z.object({
       version: z.string().nullable(),
       available: z.string().nullable(),
-      update: z.null(),
+      update: firmwareUpdateSchema.nullable(),
     }),
   })
   .meta({ id: 'Device' });

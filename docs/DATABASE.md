@@ -872,7 +872,5 @@ Cascades implement the spec without extra code:
    published `STABLE` release is compatible (one board type), so there is
    no compatibility column.
 4. ~~**Rate limit counters.**~~ ✅ Resolved: Postgres table `rate_limit_bucket` (§8).
-5. **API.md gap.** `update.status` in API.md lists `QUEUED`, `INSTALLING`,
-   `FINISHED`, `TIMED_OUT`, but `POST /device/updates/:id/start` returns
-   `409` for a cancelled attempt. This schema adds `CANCELLED`. API.md
-   should list it too.
+5. ~~**API.md gap.**~~ ✅ Resolved in M11: API.md lists `CANCELLED` in
+   `update.status`.

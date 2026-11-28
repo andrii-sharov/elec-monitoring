@@ -5095,7 +5095,14 @@
                 ]
               },
               "update": {
-                "type": "null"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/FirmwareUpdate"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -5119,6 +5126,73 @@
           "telemetry",
           "settings_sync",
           "firmware"
+        ],
+        "additionalProperties": false
+      },
+      "FirmwareUpdate": {
+        "type": "object",
+        "properties": {
+          "attempt_id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "INSTALLING",
+              "FINISHED",
+              "TIMED_OUT",
+              "CANCELLED"
+            ]
+          },
+          "window_ends_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "example": "2026-11-21T16:42:00Z"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "SUCCEEDED",
+                  "FAILED",
+                  "ROLLED_BACK"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "example": "2026-11-21T16:42:00Z"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "attempt_id",
+          "version",
+          "status",
+          "window_ends_at",
+          "outcome",
+          "finished_at"
         ],
         "additionalProperties": false
       },
