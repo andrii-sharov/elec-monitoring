@@ -56,3 +56,18 @@ test('the header keeps the main navigation and has no language select', async ()
   expect(screen.getByRole('link', { name: 'Notifications' })).toBeInTheDocument();
   expect(screen.queryByRole('combobox', { name: 'Language' })).toBeNull();
 });
+
+test('the Admin item shows only for admins and links to /admin', async () => {
+  devicesHandler();
+  const view = renderRoute('/devices', { me: meFixture({ is_admin: true }) });
+  const button = await screen.findByRole('button', { name: 'Account menu' });
+  button.focus();
+  await view.user.keyboard('{Enter}');
+  expect(await screen.findByRole('menuitem', { name: /Admin/ })).toHaveAttribute('href', '/admin');
+});
+
+test('the Admin item is absent for non-admins', async () => {
+  await openMenu();
+  await screen.findByRole('menuitem', { name: /Sign out/ });
+  expect(screen.queryByRole('menuitem', { name: /Admin/ })).toBeNull();
+});

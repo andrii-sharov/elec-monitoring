@@ -53,6 +53,11 @@ export const routes: RouteObject[] = [
               { path: 'notifications', Component: NotificationsPage },
               { path: 'notifications/webhooks/guide', Component: WebhookGuidePage },
               { path: 'account', Component: AccountPage },
+              {
+                path: 'admin',
+                lazy: () =>
+                  import('@/pages/admin/AdminPage').then((m) => ({ Component: m.AdminPage })),
+              },
             ],
           },
         ],

@@ -1,4 +1,4 @@
-import { BookOpen, ExternalLink, LogOut, UserRound } from 'lucide-react';
+import { BookOpen, ExternalLink, LogOut, ShieldCheck, UserRound } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useSession } from '@/api/session';
@@ -48,6 +48,12 @@ export function AccountMenu() {
           {t('app.nav.apiDocs')}
           <ExternalLink aria-hidden="true" className="ml-auto size-3.5 text-muted-foreground" />
         </DropdownMenuLinkItem>
+        {me?.is_admin ? (
+          <DropdownMenuLinkItem closeOnClick render={<Link to="/admin" viewTransition />}>
+            <ShieldCheck aria-hidden="true" />
+            {t('app.nav.admin')}
+          </DropdownMenuLinkItem>
+        ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => void signOut()}>
           <LogOut aria-hidden="true" />

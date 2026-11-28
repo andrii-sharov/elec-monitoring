@@ -1,14 +1,22 @@
-import type {
-  Channel,
-  DeliveryItem,
-  Device,
-  Invite,
-  InvitePreview,
-  Me,
-  Member,
-  OutageItem,
-  Session,
-  DeviceStats,
+import {
+  adminDeviceDetailSchema,
+  adminDevicesSummarySchema,
+  adminHealthSchema,
+  adminNotificationsSchema,
+  type AdminDeviceDetail,
+  type AdminDevicesSummary,
+  type AdminHealth,
+  type AdminNotifications,
+  type Channel,
+  type DeliveryItem,
+  type Device,
+  type Invite,
+  type InvitePreview,
+  type Me,
+  type Member,
+  type OutageItem,
+  type Session,
+  type DeviceStats,
 } from '@elec/shared/api';
 
 export function meFixture(overrides: Partial<Me> = {}): Me {
@@ -178,6 +186,118 @@ export function statsFixture(overrides: Partial<DeviceStats> = {}): DeviceStats 
     longest_outage_s: 14400,
     availability_pct: 95.24,
     buckets: days,
+    ...overrides,
+  };
+}
+
+export function adminHealthFixture(overrides: Partial<AdminHealth> = {}): AdminHealth {
+  return {
+    ...adminHealthSchema.parse({
+      status: 'OK',
+      instance: { id: 'ip-10-0-0-5:4123', started_at: '2026-11-20T10:00:00Z', uptime_s: 86400 },
+      database: { latency_ms: 3 },
+      workers: [
+        {
+          worker: 'main',
+          instance_id: 'ip-10-0-0-5:4123',
+          beat_at: '2026-11-21T16:41:58Z',
+          age_s: 2,
+          status: 'OK',
+        },
+        {
+          worker: 'delivery',
+          instance_id: 'ip-10-0-0-5:4123',
+          beat_at: '2026-11-21T16:41:57Z',
+          age_s: 3,
+          status: 'OK',
+        },
+      ],
+      errors: { last_hour: 0, last_24h: 4, last_error_at: '2026-11-21T09:15:00Z' },
+    }),
+    ...overrides,
+  };
+}
+
+export function adminNotificationsFixture(
+  overrides: Partial<AdminNotifications> = {},
+): AdminNotifications {
+  return {
+    ...adminNotificationsSchema.parse({
+      queue: [
+        {
+          type: 'TELEGRAM_PLATFORM',
+          queued: 3,
+          retrying: 1,
+          due: 3,
+          oldest_due_at: '2026-11-21T16:40:00Z',
+        },
+        { type: 'WEBHOOK', queued: 0, retrying: 0, due: 0, oldest_due_at: null },
+      ],
+      failures_24h: 1,
+      recent_failures: [
+        {
+          id: '7d2e9a10-5b3c-4d6e-8f70-1a2b3c4d5e01',
+          channel_type: 'WEBHOOK',
+          event: 'device.offline',
+          attempts: 8,
+          last_error: 'HTTP 500',
+          last_attempt_at: '2026-11-21T16:30:00Z',
+          created_at: '2026-11-21T14:00:00Z',
+          device: { id: '4c0f6a1e-2b3d-4e5f-9a8b-7c6d5e4f3a01', name: 'Home' },
+        },
+      ],
+    }),
+    ...overrides,
+  };
+}
+
+export function adminSummaryFixture(
+  overrides: Partial<AdminDevicesSummary> = {},
+): AdminDevicesSummary {
+  return {
+    ...adminDevicesSummarySchema.parse({
+      total: 120,
+      by_state: { PENDING: 3, ONLINE: 100, OFFLINE: 15, UPDATING: 2 },
+      by_firmware: [
+        { version: '1.2.0', count: 80 },
+        { version: null, count: 3 },
+      ],
+    }),
+    ...overrides,
+  };
+}
+
+export function adminDeviceDetailFixture(
+  overrides: Partial<AdminDeviceDetail> = {},
+): AdminDeviceDetail {
+  return {
+    ...adminDeviceDetailSchema.parse({
+      id: '4c0f6a1e-2b3d-4e5f-9a8b-7c6d5e4f3a01',
+      name: 'Home',
+      state: 'ONLINE',
+      state_since: '2026-11-21T14:02:00Z',
+      last_seen_at: '2026-11-21T16:41:30Z',
+      fw_version: '1.2.0',
+      created_at: '2026-10-01T09:00:00Z',
+      owner: {
+        id: '5b0c1f0e-4f1a-4c39-9d2a-0a8f3c1d2e01',
+        name: 'John',
+        email: 'john@example.com',
+        phone: null,
+      },
+      last_update: null,
+      viewers: 2,
+      settings: {
+        ping_interval_s: 20,
+        offline_timeout_s: 40,
+        settings_version: 3,
+        applied_settings_version: 3,
+        auto_update: false,
+      },
+      telemetry: { rssi: -61, uptime_s: 5400, boot_id: 'boot-1' },
+      recent_outages: [],
+      recent_updates: [],
+    }),
     ...overrides,
   };
 }
