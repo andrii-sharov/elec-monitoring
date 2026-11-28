@@ -2259,7 +2259,15 @@
         },
         "responses": {
           "204": {
-            "description": "Accepted, or a duplicate acknowledged"
+            "description": "Accepted, or a duplicate acknowledged",
+            "headers": {
+              "X-Settings-Version": {
+                "description": "The desired settings version. Fetch `GET /api/v1/device/settings` when it differs from the applied one",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
           },
           "400": {
             "description": "Invalid body",
@@ -2283,6 +2291,137 @@
           },
           "429": {
             "description": "More than 6 check-ins a minute, with `Retry-After`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/device/settings": {
+      "get": {
+        "summary": "Device settings",
+        "description": "Only the settings the device applies. Server-side settings stay on the server.",
+        "security": [
+          {
+            "deviceToken": []
+          }
+        ],
+        "tags": [
+          "Device"
+        ],
+        "responses": {
+          "200": {
+            "description": "Current settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "ping_interval_s": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "ping_interval_s"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unknown or rotated device token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "More than 30 calls a minute, with `Retry-After`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/device/settings/applied": {
+      "post": {
+        "summary": "Report an applied settings version",
+        "description": "A version above the applied one and not above the current one is stored. Other versions are acknowledged and ignored.",
+        "security": [
+          {
+            "deviceToken": []
+          }
+        ],
+        "tags": [
+          "Device"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "version"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Acknowledged"
+          },
+          "400": {
+            "description": "Invalid body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unknown or rotated device token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "More than 30 calls a minute, with `Retry-After`",
             "content": {
               "application/json": {
                 "schema": {

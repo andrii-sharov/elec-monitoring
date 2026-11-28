@@ -34,11 +34,13 @@ describe.skipIf(!pgTestUrl)('check-ins on real Postgres', () => {
       rssi: -61,
       fw: '2.0.0',
     };
-    expect(await recordCheckIn(deps, device.id, tokenHash, base)).toBe('ACCEPTED');
+    expect(await recordCheckIn(deps, device.id, tokenHash, base)).toMatchObject({
+      status: 'ACCEPTED',
+    });
 
     clock.advance(25_000);
     const retry: CheckIn = { ...base, bootId: '0193a1c4-0000-7000-8000-00000000000b' };
-    let pending: Promise<string[]> | undefined;
+    let pending: Promise<Array<{ status: string }>> | undefined;
     await t.sql.begin(async (blocker) => {
       await blocker`select id from device where id = ${device.id} for update`;
       pending = Promise.all([
@@ -49,7 +51,7 @@ describe.skipIf(!pgTestUrl)('check-ins on real Postgres', () => {
     });
     const results = await pending!;
 
-    expect(results.toSorted()).toEqual(['ACCEPTED', 'DUPLICATE']);
+    expect(results.map((r) => r.status).toSorted()).toEqual(['ACCEPTED', 'DUPLICATE']);
     expect(await t.db.select().from(outage)).toHaveLength(1);
     expect(queue.calls.filter((c) => c.kind === 'powerBlip')).toHaveLength(1);
   });

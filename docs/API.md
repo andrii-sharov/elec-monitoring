@@ -231,8 +231,12 @@ offline:
   accepted.
 - A malformed shape is still `400`. At most 32 Wi-Fi events per request.
 
-Until OTA ships (M11): while `UPDATING`, a check-in updates the live
-fields and keeps the state. `settings_version` is accepted and ignored.
+While `UPDATING`, a check-in updates the live fields and keeps the state.
+
+A `settings_version` equal to the current settings version marks it
+applied, like `POST /api/v1/device/settings/applied`. An older, already
+applied or unknown version changes nothing. A duplicate does not apply
+settings.
 
 ### `GET /api/v1/device/settings`
 
@@ -243,7 +247,8 @@ fields and keeps the state. `settings_version` is accepted and ignored.
 ```
 
 Only device-applied settings are returned. Server-side settings
-(thresholds, notification rules) stay on the server.
+(thresholds, notification rules) stay on the server. `401` for an
+unknown token, `429` past 30 calls a minute per device.
 
 ### `POST /api/v1/device/settings/applied`
 
@@ -251,9 +256,13 @@ Only device-applied settings are returned. Server-side settings
 { "version": 3 }
 ```
 
-`204`. Marks the settings version applied. Until then the worker allows
-both the old and the new ping interval. An older version than the
-current applied one is ignored.
+`204`. `version` is an integer of at least 1 (`400` otherwise). A version
+above the applied one and not above the current one is stored. When it
+equals the current version, the old ping interval allowance is cleared
+and an `ONLINE` device's offline deadline is recomputed. Until then the
+worker allows both the old and the new ping interval. Applying an older
+version keeps the allowance. An already applied or unknown version is
+acknowledged and ignored. Same limits as `GET`.
 
 ### `GET /api/v1/device/updates/pending`
 
@@ -1308,22 +1317,22 @@ in PROJECT_V2.md §3–§12. Section numbers below refer to PROJECT_V2.md.
 
 ### Missing endpoints (needed for spec features)
 
-| Feature in spec                                                      | Gap                                                                             | Proposal                                                                                                |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| §4 Remote configuration: device fetches settings and reports applied | No endpoints, only a sentence                                                   | `GET /api/v1/device/settings`, `POST /api/v1/device/settings/applied`, `X-Settings-Version` ping header |
-| §4 OTA: device downloads the signed image                            | No download location                                                            | `GET /api/v1/device/firmware/:version` (or signed storage URL in `pending`)                             |
-| §4 Browser flashing with ESP Web Tools                               | No manifest or image source                                                     | ✅ `GET /api/v1/firmware/manifest.json`, `GET /api/v1/firmware/images/:version/factory.bin` (M5)        |
-| §9 "Update available" in the client                                  | Nothing lists releases                                                          | `firmware.available` in device details (`GET /firmware/releases` dropped in M11)                        |
-| §7 Connect platform Telegram                                         | `POST /channels` covers only webhooks                                           | `POST /channels/telegram-link`                                                                          |
-| §7 Telegram bot webhook                                              | Only in §12                                                                     | Listed in §6 here                                                                                       |
-| §9 Admin pages                                                       | No admin endpoints at all                                                       | §5 here                                                                                                 |
-| §12 CI checks "API health endpoint"                                  | `/health` not listed in v2                                                      | §7 here                                                                                                 |
-| Swagger UI                                                           | No paths                                                                        | `/api/v1/openapi.json`, `/api/docs`                                                                     |
-| §6 Invites                                                           | Owner can't see or revoke pending invites. Invitee can't see what the invite is | ✅ `GET` / `DELETE /devices/:id/invites`, `GET /invites/:token` (M6)                                    |
-| §7 Webhook secret                                                    | No rotation if leaked                                                           | ✅ `POST /channels/:id/rotate-secret` (M8)                                                              |
-| `PUT /devices/:id/channels`                                          | No matching `GET`                                                               | `GET /devices/:id/channels`                                                                             |
-| §5 Wi-Fi diagnostics stored                                          | No way to read them                                                             | ✅ `GET /devices/:id/diagnostics` (owner, M2)                                                           |
-| OTA queued by mistake                                                | No cancel                                                                       | `DELETE /devices/:id/firmware-update`                                                                   |
+| Feature in spec                                                      | Gap                                                                             | Proposal                                                                                                   |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| §4 Remote configuration: device fetches settings and reports applied | No endpoints, only a sentence                                                   | ✅ `GET /api/v1/device/settings`, `POST /api/v1/device/settings/applied`, `X-Settings-Version` ping header |
+| §4 OTA: device downloads the signed image                            | No download location                                                            | `GET /api/v1/device/firmware/:version` (or signed storage URL in `pending`)                                |
+| §4 Browser flashing with ESP Web Tools                               | No manifest or image source                                                     | ✅ `GET /api/v1/firmware/manifest.json`, `GET /api/v1/firmware/images/:version/factory.bin` (M5)           |
+| §9 "Update available" in the client                                  | Nothing lists releases                                                          | `firmware.available` in device details (`GET /firmware/releases` dropped in M11)                           |
+| §7 Connect platform Telegram                                         | `POST /channels` covers only webhooks                                           | `POST /channels/telegram-link`                                                                             |
+| §7 Telegram bot webhook                                              | Only in §12                                                                     | Listed in §6 here                                                                                          |
+| §9 Admin pages                                                       | No admin endpoints at all                                                       | §5 here                                                                                                    |
+| §12 CI checks "API health endpoint"                                  | `/health` not listed in v2                                                      | §7 here                                                                                                    |
+| Swagger UI                                                           | No paths                                                                        | `/api/v1/openapi.json`, `/api/docs`                                                                        |
+| §6 Invites                                                           | Owner can't see or revoke pending invites. Invitee can't see what the invite is | ✅ `GET` / `DELETE /devices/:id/invites`, `GET /invites/:token` (M6)                                       |
+| §7 Webhook secret                                                    | No rotation if leaked                                                           | ✅ `POST /channels/:id/rotate-secret` (M8)                                                                 |
+| `PUT /devices/:id/channels`                                          | No matching `GET`                                                               | `GET /devices/:id/channels`                                                                                |
+| §5 Wi-Fi diagnostics stored                                          | No way to read them                                                             | ✅ `GET /devices/:id/diagnostics` (owner, M2)                                                              |
+| OTA queued by mistake                                                | No cancel                                                                       | `DELETE /devices/:id/firmware-update`                                                                      |
 
 ### Inconsistencies
 

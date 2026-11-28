@@ -107,3 +107,28 @@ test('a rate-limited device gets 429 with Retry-After', async () => {
   expect(res.status).toBe(429);
   expect(res.headers['retry-after']).toBe('42');
 });
+
+test('a 204 carries the desired settings version', async () => {
+  const res = await ping(pingBody({ type: 'BOOT', seq: 1 }));
+  expect(res.status).toBe(204);
+  expect(res.headers['x-settings-version']).toBe('1');
+});
+
+test('a duplicate carries the settings version too', async () => {
+  await ping(pingBody({ seq: 5 }));
+  const res = await ping(pingBody({ seq: 5 }));
+  expect(res.status).toBe(204);
+  expect(res.headers['x-settings-version']).toBe('1');
+});
+
+test('a ping with the desired settings_version marks it applied', async () => {
+  await t.db
+    .update(device)
+    .set({ settingsVersion: 2, previousPingIntervalS: 60 })
+    .where(eq(device.id, deviceId));
+  const res = await ping(pingBody({ settings_version: 2 }));
+  expect(res.headers['x-settings-version']).toBe('2');
+  const [row] = await t.db.select().from(device).where(eq(device.id, deviceId));
+  expect(row).toMatchObject({ appliedSettingsVersion: 2, previousPingIntervalS: null });
+  expect(row!.offlineAt).toEqual(new Date(clock.now().getTime() + row!.offlineTimeoutS * 1000));
+});

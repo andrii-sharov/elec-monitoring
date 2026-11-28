@@ -56,7 +56,7 @@ const row = async () => (await t.db.select().from(device).where(eq(device.id, de
 const outages = () => t.db.select().from(outage).where(eq(outage.deviceId, deviceId));
 
 async function online() {
-  expect(await send(checkIn({ type: 'BOOT' }))).toBe('ACCEPTED');
+  expect(await send(checkIn({ type: 'BOOT' }))).toMatchObject({ status: 'ACCEPTED' });
 }
 
 test('the first check-in goes ONLINE and stores live state', async () => {
@@ -122,7 +122,7 @@ test('a duplicate changes nothing', async () => {
   await online();
   const before = await row();
   clock.advance(5_000);
-  expect(await send(checkIn({ type: 'BOOT' }))).toBe('DUPLICATE');
+  expect(await send(checkIn({ type: 'BOOT' }))).toMatchObject({ status: 'DUPLICATE' });
   const after = await row();
   expect(after.lastSeenAt).toEqual(before.lastSeenAt);
   expect(after.seq).toBe(before.seq);
@@ -136,20 +136,20 @@ test('a duplicate still stores its Wi-Fi events', async () => {
     evicted: 0,
     events: [{ id: 1, kind: 'WIFI' as const, start_uptime_s: 2, end_uptime_s: 5, reason: 8 }],
   };
-  expect(await send(checkIn({ wifi }))).toBe('DUPLICATE');
+  expect(await send(checkIn({ wifi }))).toMatchObject({ status: 'DUPLICATE' });
   expect(await t.db.select().from(deviceDiagnostic)).toHaveLength(1);
 });
 
 test('a rotated token is unauthorized', async () => {
   await t.db.update(device).set({ tokenHash: null }).where(eq(device.id, deviceId));
-  expect(await send(checkIn())).toBe('UNAUTHORIZED');
+  expect(await send(checkIn())).toMatchObject({ status: 'UNAUTHORIZED' });
 });
 
 test('closing an outage with a clock behind its start keeps the outage valid', async () => {
   await online();
   const outageId = await markOffline(t.db, deviceId);
   clock.advance(-5_000);
-  expect(await send(checkIn({ seq: 2, uptimeS: 20 }))).toBe('ACCEPTED');
+  expect(await send(checkIn({ seq: 2, uptimeS: 20 }))).toMatchObject({ status: 'ACCEPTED' });
   const [closed] = await outages();
   expect(closed).toMatchObject({ id: outageId, startedAt: T, endedAt: T, durationS: 0 });
 });

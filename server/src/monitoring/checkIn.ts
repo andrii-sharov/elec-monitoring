@@ -3,6 +3,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import type { Tx } from '../db/client.ts';
 import { device, deviceBoot, outage } from '../db/schema/index.ts';
 import type { DeviceRow } from '../devices/access.ts';
+import { appliedSettingsChanges } from '../devices/settings.ts';
 import type { AppDeps } from '../http/app.ts';
 import { storeWifiReport, type WifiReport } from './diagnostics.ts';
 import { planCheckIn, type CheckInEvent } from './plan.ts';
@@ -16,10 +17,17 @@ export type CheckIn = {
   resetReason: ResetReason;
   rssi: number;
   fw: string;
+  settingsVersion?: number;
   wifi?: WifiReport;
 };
 
 export type CheckInResult = 'ACCEPTED' | 'DUPLICATE' | 'UNAUTHORIZED';
+
+export type CheckInReply = {
+  status: CheckInResult;
+  settingsVersion: number;
+  updateQueued: boolean;
+};
 
 type Deps = Pick<AppDeps, 'db' | 'clock' | 'logger' | 'notifications'>;
 
@@ -81,7 +89,7 @@ export async function recordCheckIn(
   deviceId: string,
   tokenHash: Buffer,
   checkIn: CheckIn,
-): Promise<CheckInResult> {
+): Promise<CheckInReply> {
   return deps.db.transaction(async (tx) => {
     const now = deps.clock.now();
     const [current] = await tx
@@ -89,7 +97,12 @@ export async function recordCheckIn(
       .from(device)
       .where(and(eq(device.id, deviceId), eq(device.tokenHash, tokenHash)))
       .for('update');
-    if (!current) return 'UNAUTHORIZED';
+    if (!current) return { status: 'UNAUTHORIZED', settingsVersion: 0, updateQueued: false };
+    const reply = (status: CheckInResult): CheckInReply => ({
+      status,
+      settingsVersion: current.settingsVersion,
+      updateQueued: false,
+    });
     const [open] = await tx
       .select()
       .from(outage)
@@ -99,7 +112,7 @@ export async function recordCheckIn(
     const plan = planCheckIn(current, open ?? null, checkIn, now);
     if (plan.action === 'DUPLICATE') {
       await storeWifi(deps, tx, deviceId, checkIn, now);
-      return 'DUPLICATE';
+      return reply('DUPLICATE');
     }
 
     if (current.bootId !== checkIn.bootId) {
@@ -116,20 +129,34 @@ export async function recordCheckIn(
     if (plan.event) await persistEvent(deps, tx, current, open, plan.event, now);
     await storeWifi(deps, tx, deviceId, checkIn, now);
 
+    const applied =
+      checkIn.settingsVersion === undefined
+        ? null
+        : appliedSettingsChanges(current, checkIn.settingsVersion);
+    const allowance = {
+      offlineTimeoutS: current.offlineTimeoutS,
+      previousPingIntervalS:
+        applied && 'previousPingIntervalS' in applied ? null : current.previousPingIntervalS,
+    };
+
     await tx
       .update(device)
       .set({
         state: plan.state,
         stateSince: plan.stateSince,
         lastSeenAt: now,
-        offlineAt: plan.state === 'ONLINE' ? offlineDeadline(now, current) : null,
+        offlineAt: plan.state === 'ONLINE' ? offlineDeadline(now, allowance) : null,
         bootId: checkIn.bootId,
         seq: checkIn.seq,
         uptimeS: checkIn.uptimeS,
         rssi: checkIn.rssi,
         fwVersion: checkIn.fw,
+        ...(applied && {
+          appliedSettingsVersion: applied.appliedSettingsVersion,
+          previousPingIntervalS: applied.previousPingIntervalS,
+        }),
       })
       .where(eq(device.id, deviceId));
-    return 'ACCEPTED';
+    return reply('ACCEPTED');
   });
 }

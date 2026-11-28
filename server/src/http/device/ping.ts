@@ -42,7 +42,16 @@ export const pingPaths: ZodOpenApiPathsObject = {
       security: [{ deviceToken: [] }],
       requestBody: { content: { 'application/json': { schema: pingBodySchema } } },
       responses: {
-        '204': { description: 'Accepted, or a duplicate acknowledged' },
+        '204': {
+          description: 'Accepted, or a duplicate acknowledged',
+          headers: {
+            'X-Settings-Version': {
+              description:
+                'The desired settings version. Fetch `GET /api/v1/device/settings` when it differs from the applied one',
+              schema: { type: 'integer' },
+            },
+          },
+        },
         '400': errorResponse('Invalid body'),
         '401': errorResponse('Unknown or rotated device token'),
         '429': errorResponse('More than 6 check-ins a minute, with `Retry-After`'),
@@ -69,9 +78,13 @@ export function pingRouter(deps: AppDeps): Router {
         resetReason: body.reset_reason,
         rssi: body.rssi,
         fw: body.fw,
+        settingsVersion: body.settings_version,
         wifi: body.wifi,
       });
-      if (result === 'UNAUTHORIZED') throw new HttpError(401, 'unauthorized', 'Unauthorized');
+      if (result.status === 'UNAUTHORIZED') {
+        throw new HttpError(401, 'unauthorized', 'Unauthorized');
+      }
+      res.set('X-Settings-Version', String(result.settingsVersion));
       res.status(204).end();
     },
   );

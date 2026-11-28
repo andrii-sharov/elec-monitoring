@@ -1,7 +1,7 @@
 import { settingsPatchSchema } from '@elec/shared/api';
 import { describe, expect, test } from 'vitest';
 import type { DeviceRow } from './access.ts';
-import { applySettingsPatch, supportsFastPing } from './settings.ts';
+import { appliedSettingsChanges, applySettingsPatch, supportsFastPing } from './settings.ts';
 
 const LAST_SEEN = new Date('2026-11-21T16:40:20Z');
 
@@ -198,5 +198,45 @@ describe('pings under 15 s', () => {
         offline_timeout_s: 10,
       }),
     ).toHaveProperty('changes.pingIntervalS', 5);
+  });
+});
+
+const pending = (overrides: Partial<DeviceRow> = {}) =>
+  online({
+    settingsVersion: 3,
+    appliedSettingsVersion: 2,
+    previousPingIntervalS: 20,
+    pingIntervalS: 30,
+    offlineTimeoutS: 60,
+    ...overrides,
+  });
+
+describe('appliedSettingsChanges', () => {
+  test('applying the current version clears the allowance', () => {
+    expect(appliedSettingsChanges(pending(), 3)).toEqual({
+      appliedSettingsVersion: 3,
+      previousPingIntervalS: null,
+      offlineAt: new Date(LAST_SEEN.getTime() + 60_000),
+    });
+  });
+
+  test('an already applied version changes nothing', () => {
+    expect(appliedSettingsChanges(pending(), 2)).toBeNull();
+  });
+
+  test('an unknown newer version changes nothing', () => {
+    expect(appliedSettingsChanges(pending(), 4)).toBeNull();
+  });
+
+  test('applying an older version keeps the allowance', () => {
+    expect(appliedSettingsChanges(pending({ settingsVersion: 4 }), 3)).toEqual({
+      appliedSettingsVersion: 3,
+    });
+  });
+
+  test('a device that never applied accepts version 1', () => {
+    expect(
+      appliedSettingsChanges(pending({ settingsVersion: 1, appliedSettingsVersion: null }), 1),
+    ).toMatchObject({ appliedSettingsVersion: 1 });
   });
 });

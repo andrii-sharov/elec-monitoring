@@ -77,3 +77,19 @@ export function applySettingsPatch(
   }
   return { changes };
 }
+
+export function appliedSettingsChanges(current: DeviceRow, version: number): DeviceChanges | null {
+  if (version <= (current.appliedSettingsVersion ?? 0) || version > current.settingsVersion) {
+    return null;
+  }
+  const changes: DeviceChanges = { appliedSettingsVersion: version };
+  if (version < current.settingsVersion) return changes;
+  changes.previousPingIntervalS = null;
+  if (current.state === 'ONLINE' && current.lastSeenAt) {
+    changes.offlineAt = offlineDeadline(current.lastSeenAt, {
+      offlineTimeoutS: current.offlineTimeoutS,
+      previousPingIntervalS: null,
+    });
+  }
+  return changes;
+}
