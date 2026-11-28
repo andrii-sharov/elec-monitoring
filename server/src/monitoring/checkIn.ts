@@ -1,7 +1,7 @@
 import type { CheckInType, ResetReason } from '@elec/shared';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { Tx } from '../db/client.ts';
-import { device, deviceBoot, outage } from '../db/schema/index.ts';
+import { device, deviceBoot, firmwareUpdateAttempt, outage } from '../db/schema/index.ts';
 import type { DeviceRow } from '../devices/access.ts';
 import { appliedSettingsChanges } from '../devices/settings.ts';
 import type { AppDeps } from '../http/app.ts';
@@ -98,10 +98,19 @@ export async function recordCheckIn(
       .where(and(eq(device.id, deviceId), eq(device.tokenHash, tokenHash)))
       .for('update');
     if (!current) return { status: 'UNAUTHORIZED', settingsVersion: 0, updateQueued: false };
+    const [queued] = await tx
+      .select({ id: firmwareUpdateAttempt.id })
+      .from(firmwareUpdateAttempt)
+      .where(
+        and(
+          eq(firmwareUpdateAttempt.deviceId, deviceId),
+          eq(firmwareUpdateAttempt.status, 'QUEUED'),
+        ),
+      );
     const reply = (status: CheckInResult): CheckInReply => ({
       status,
       settingsVersion: current.settingsVersion,
-      updateQueued: false,
+      updateQueued: queued !== undefined,
     });
     const [open] = await tx
       .select()

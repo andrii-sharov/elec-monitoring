@@ -39,6 +39,17 @@ describe('supabaseStore', () => {
     expect(await read(file)).toEqual(new Uint8Array([1, 2, 3]));
   });
 
+  test('get sends a Range header and accepts 206', async () => {
+    const { fetchFn, calls } = fakeFetch(
+      () =>
+        new Response(new Uint8Array([2, 3]), { status: 206, headers: { 'content-length': '2' } }),
+    );
+    const file = await supabaseStore(config, fetchFn).get('2.0.0/app.bin', { start: 1, end: 2 });
+    expect(new Headers(calls[0]!.init.headers).get('range')).toBe('bytes=1-2');
+    expect(file?.size).toBe(2);
+    expect(await read(file)).toEqual(new Uint8Array([2, 3]));
+  });
+
   test('get returns null for a missing object', async () => {
     const { fetchFn } = fakeFetch(() => new Response('not found', { status: 404 }));
     expect(await supabaseStore(config, fetchFn).get('2.0.0/app.bin')).toBeNull();
@@ -100,6 +111,15 @@ describe('fsStore', () => {
     expect(await store.get('2.0.0/missing.bin')).toBeNull();
   });
 
+  test('get returns the requested byte range', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'fw-'));
+    const store = fsStore(dir);
+    await store.put('2.0.0/app.bin', new Uint8Array([1, 2, 3, 4, 5]));
+    const file = await store.get('2.0.0/app.bin', { start: 1, end: 3 });
+    expect(file?.size).toBe(3);
+    expect(await read(file)).toEqual(new Uint8Array([2, 3, 4]));
+  });
+
   test.each(['../x', '2.0.0/../../x', '/etc/passwd', '', '2.0.0\\..\\x'])(
     'rejects %j',
     async (path) => {
@@ -118,5 +138,13 @@ describe('memoryStore', () => {
     expect(store.files.get('2.0.0/app.bin')).toEqual(new Uint8Array([7]));
     expect(await read(await store.get('2.0.0/app.bin'))).toEqual(new Uint8Array([7]));
     expect(await store.get('nope')).toBeNull();
+  });
+
+  test('get returns the requested byte range', async () => {
+    const store = memoryStore();
+    await store.put('2.0.0/app.bin', new Uint8Array([1, 2, 3, 4, 5]));
+    const file = await store.get('2.0.0/app.bin', { start: 1, end: 3 });
+    expect(file?.size).toBe(3);
+    expect(await read(file)).toEqual(new Uint8Array([2, 3, 4]));
   });
 });

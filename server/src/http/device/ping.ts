@@ -50,6 +50,11 @@ export const pingPaths: ZodOpenApiPathsObject = {
                 'The desired settings version. Fetch `GET /api/v1/device/settings` when it differs from the applied one',
               schema: { type: 'integer' },
             },
+            'X-Firmware-Update': {
+              description:
+                '`pending` when an install is queued. The device calls `GET /api/v1/device/updates/pending`',
+              schema: { type: 'string', enum: ['pending'] },
+            },
           },
         },
         '400': errorResponse('Invalid body'),
@@ -85,6 +90,7 @@ export function pingRouter(deps: AppDeps): Router {
         throw new HttpError(401, 'unauthorized', 'Unauthorized');
       }
       res.set('X-Settings-Version', String(result.settingsVersion));
+      if (result.updateQueued) res.set('X-Firmware-Update', 'pending');
       res.status(204).end();
     },
   );

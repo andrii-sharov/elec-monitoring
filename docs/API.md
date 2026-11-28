@@ -284,11 +284,12 @@ reconnect, then about once an hour with jitter.
 
 ### `GET /api/v1/device/firmware/:version`
 
-Streams the signed firmware image (`application/octet-stream`). Device
-token required. Serves published releases only. Supports one
+Streams the signed firmware image, the release's `app.bin`
+(`application/octet-stream`). Device token required. Serves published releases only. Supports one
 `Range: bytes=<start>-[<end>]` so the device can resume: `206` with
 `Content-Range`, or `416` (`range_not_satisfiable`) with
-`Content-Range: bytes */<size>`. `Content-Length` is always set. Rate limit:
+`Content-Range: bytes */<size>`. `Content-Length` is always set. A published release whose image is
+missing from storage answers `404`. Rate limit:
 10 / 10 min per device. The device verifies `sha256` and the signature
 before switching slots.
 

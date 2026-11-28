@@ -2439,6 +2439,15 @@
                 "schema": {
                   "type": "integer"
                 }
+              },
+              "X-Firmware-Update": {
+                "description": "`pending` when an install is queued. The device calls `GET /api/v1/device/updates/pending`",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "pending"
+                  ]
+                }
               }
             }
           },
@@ -2595,6 +2604,183 @@
           },
           "429": {
             "description": "More than 30 calls a minute, with `Retry-After`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/device/updates/pending": {
+      "get": {
+        "summary": "Pending firmware update",
+        "description": "The queued attempt, or with automatic updates on a newly queued one for the newest compatible release. Rate limit 30 / min per device.",
+        "security": [
+          {
+            "deviceToken": []
+          }
+        ],
+        "tags": [
+          "Device"
+        ],
+        "responses": {
+          "200": {
+            "description": "An update to install",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "attempt_id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "version": {
+                      "type": "string",
+                      "example": "2.1.0"
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "size": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "minLength": 64,
+                      "maxLength": 64,
+                      "description": "Lowercase hex of the SHA-256 of the image"
+                    },
+                    "signature": {
+                      "type": "string",
+                      "description": "Lowercase hex of the DER ECDSA P-256 signature"
+                    }
+                  },
+                  "required": [
+                    "attempt_id",
+                    "version",
+                    "url",
+                    "size",
+                    "sha256",
+                    "signature"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Nothing to install"
+          },
+          "401": {
+            "description": "Unknown or rotated device token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests, with `Retry-After`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/device/firmware/{version}": {
+      "get": {
+        "summary": "Download a signed firmware image",
+        "description": "Published releases only. One `Range: bytes=<start>-[<end>]` is supported. Rate limit 10 / 10 min per device.",
+        "security": [
+          {
+            "deviceToken": []
+          }
+        ],
+        "tags": [
+          "Device"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version",
+            "schema": {
+              "type": "string",
+              "example": "2.1.0"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The whole image",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "The requested range, with `Content-Range`",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unknown or rotated device token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown, draft or missing image",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "Range outside the image, with `Content-Range: bytes */<size>`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests, with `Retry-After`",
             "content": {
               "application/json": {
                 "schema": {

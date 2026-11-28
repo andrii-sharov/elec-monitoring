@@ -27,6 +27,7 @@ import { channelsPaths, channelsRouter } from './channels/channels.ts';
 import { deliveriesPaths, deliveriesRouter } from './channels/deliveries.ts';
 import { claimPaths, claimRouter } from './device/claim.ts';
 import { pingPaths, pingRouter } from './device/ping.ts';
+import { updatesPaths, updatesRouter } from './device/updates.ts';
 import { deviceSettingsPaths, deviceSettingsRouter } from './device/settings.ts';
 import { devicesPaths, devicesRouter } from './devices/devices.ts';
 import { firmwarePaths, firmwareRouter } from './firmware/firmware.ts';
@@ -70,7 +71,7 @@ export function apiDocument(): OpenApiDocument {
     {
       tag: 'Device',
       description: 'Endpoints called by the device firmware',
-      paths: [claimPaths, pingPaths, deviceSettingsPaths],
+      paths: [claimPaths, pingPaths, deviceSettingsPaths, updatesPaths],
     },
     {
       tag: 'Outages',
@@ -115,6 +116,7 @@ export function createApp(deps: AppDeps, extraRoutes?: (app: Express) => void): 
   app.use(claimRouter(deps));
   app.use(pingRouter(deps));
   app.use(deviceSettingsRouter(deps));
+  app.use(updatesRouter(deps));
   app.use(historyRouter(deps));
   app.use(statsRouter(deps));
   app.use(channelsRouter(deps));

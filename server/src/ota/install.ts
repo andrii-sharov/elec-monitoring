@@ -7,7 +7,7 @@ import { HttpError } from '../http/errors.ts';
 
 type QueueInput = { deviceId: string; userId: string; version?: string; now: Date };
 
-function isUniqueViolation(err: unknown): boolean {
+export function isUniqueViolation(err: unknown): boolean {
   const code = err as { code?: string; cause?: { code?: string } };
   return code.code === '23505' || code.cause?.code === '23505';
 }

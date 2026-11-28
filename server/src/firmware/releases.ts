@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNotNull } from 'drizzle-orm';
+import { and, desc, eq, gt, isNotNull, notInArray } from 'drizzle-orm';
 import type { Executor } from '../db/client.ts';
 import { firmwareRelease } from '../db/schema/index.ts';
 
@@ -34,6 +34,7 @@ export async function findCompatible(
   db: Executor,
   fw: string | null,
   version?: string,
+  excludeIds: string[] = [],
 ): Promise<FirmwareReleaseRow | null> {
   const current = parseFwVersion(fw);
   if (current === null) return null;
@@ -46,6 +47,7 @@ export async function findCompatible(
         isNotNull(firmwareRelease.publishedAt),
         gt(firmwareRelease.versionCode, current),
         version === undefined ? undefined : eq(firmwareRelease.version, version),
+        excludeIds.length === 0 ? undefined : notInArray(firmwareRelease.id, excludeIds),
       ),
     )
     .orderBy(desc(firmwareRelease.versionCode))

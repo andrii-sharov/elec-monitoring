@@ -4,10 +4,12 @@ import { dirname, join } from 'node:path';
 import { Readable } from 'node:stream';
 import type { FirmwareStoreConfig } from '../config.ts';
 
+export type ByteRange = { start: number; end: number };
+
 export type StoredFile = { body: ReadableStream<Uint8Array>; size: number };
 
 export interface FirmwareStore {
-  get(path: string): Promise<StoredFile | null>;
+  get(path: string, range?: ByteRange): Promise<StoredFile | null>;
   put(path: string, bytes: Uint8Array): Promise<void>;
 }
 
@@ -47,8 +49,9 @@ export function supabaseStore(
   const auth = { authorization: `Bearer ${c.secretKey}`, apikey: c.secretKey };
 
   return {
-    async get(path) {
-      const res = await fetchFn(`${base}/${checkPath(path)}`, { method: 'GET', headers: auth });
+    async get(path, range) {
+      const headers = range ? { ...auth, range: `bytes=${range.start}-${range.end}` } : auth;
+      const res = await fetchFn(`${base}/${checkPath(path)}`, { method: 'GET', headers });
       if (res.status === 404 || (await isLegacyNotFound(res))) return null;
       if (!res.ok || !res.body) {
         const detail = (await res.text().catch(() => '')).slice(0, 200);
@@ -72,15 +75,16 @@ export function supabaseStore(
 
 export function fsStore(dir: string): FirmwareStore {
   return {
-    async get(path) {
+    async get(path, range) {
       const file = join(dir, checkPath(path));
       const info = await stat(file).catch((err: NodeJS.ErrnoException) => {
         if (err.code === 'ENOENT') return null;
         throw err;
       });
       if (!info?.isFile()) return null;
-      const body = Readable.toWeb(createReadStream(file)) as ReadableStream<Uint8Array>;
-      return { body, size: info.size };
+      const stream = createReadStream(file, range);
+      const body = Readable.toWeb(stream) as ReadableStream<Uint8Array>;
+      return { body, size: range ? range.end - range.start + 1 : info.size };
     },
     async put(path, bytes) {
       const file = join(dir, checkPath(path));
@@ -94,9 +98,11 @@ export function memoryStore(): FirmwareStore & { files: Map<string, Uint8Array> 
   const files = new Map<string, Uint8Array>();
   return {
     files,
-    async get(path) {
+    async get(path, range) {
       const bytes = files.get(checkPath(path));
-      return bytes ? { body: bytesStream(bytes), size: bytes.length } : null;
+      if (!bytes) return null;
+      const part = range ? bytes.slice(range.start, range.end + 1) : bytes;
+      return { body: bytesStream(part), size: part.length };
     },
     async put(path, bytes) {
       files.set(checkPath(path), bytes);

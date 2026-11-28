@@ -23,6 +23,7 @@ export const WEBHOOK_URL_PER_USER: RateRule = { limit: 10, windowS: 60 };
 export const REDELIVER_PER_USER: RateRule = { limit: 30, windowS: 60 };
 export const DEVICE_CHECKIN: RateRule = { limit: 20, windowS: 60 };
 export const DEVICE_API: RateRule = { limit: 30, windowS: 60 };
+export const FIRMWARE_DOWNLOAD_PER_DEVICE: RateRule = { limit: 10, windowS: 600 };
 export const FIRMWARE_DOWNLOAD_PER_IP: RateRule = { limit: 20, windowS: 60 };
 
 export function rateLimitKey(

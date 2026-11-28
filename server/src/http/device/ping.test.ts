@@ -6,13 +6,22 @@ import { createUser } from '../../../test/auth.ts';
 import { createTestDb, type TestDb } from '../../../test/db.ts';
 import { pairDevice, pingBody } from '../../../test/devices.ts';
 import { FakeClock } from '../../../test/fakes.ts';
-import { appUser, device, deviceBoot, deviceDiagnostic } from '../../db/schema/index.ts';
+import {
+  appUser,
+  device,
+  deviceBoot,
+  deviceDiagnostic,
+  firmwareRelease,
+} from '../../db/schema/index.ts';
+import { versionCode } from '../../firmware/releases.ts';
+import { queueInstall } from '../../ota/install.ts';
 import type { RateLimiter } from '../../rateLimit/limiter.ts';
 
 let t: TestDb;
 let clock: FakeClock;
 let token: string;
 let deviceId: string;
+let userId: string;
 
 beforeAll(async () => {
   t = await createTestDb();
@@ -24,8 +33,10 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await t.db.delete(appUser);
+  await t.db.delete(firmwareRelease);
   clock = new FakeClock(new Date('2026-11-21T16:42:00Z'));
   const user = await createUser(t.db);
+  userId = user.id;
   const paired = await pairDevice(t.db, user.id);
   token = paired.token;
   deviceId = paired.device.id;
@@ -119,6 +130,34 @@ test('a duplicate carries the settings version too', async () => {
   const res = await ping(pingBody({ seq: 5 }));
   expect(res.status).toBe(204);
   expect(res.headers['x-settings-version']).toBe('1');
+});
+
+async function queueUpdate() {
+  await t.db.update(device).set({ fwVersion: '2.0.0' }).where(eq(device.id, deviceId));
+  await t.db.insert(firmwareRelease).values({
+    version: '2.1.0',
+    versionCode: versionCode('2.1.0'),
+    sizeBytes: 10,
+    sha256: Buffer.alloc(32),
+    signature: Buffer.from([1]),
+    imagePath: '2.1.0',
+    publishedAt: clock.now(),
+  });
+  await queueInstall(t.db, { deviceId, userId, now: clock.now() });
+}
+
+test('a queued install adds the pending header, duplicates included', async () => {
+  await queueUpdate();
+  const first = await ping(pingBody({ type: 'BOOT', seq: 1 }));
+  expect(first.status).toBe(204);
+  expect(first.headers['x-firmware-update']).toBe('pending');
+  const duplicate = await ping(pingBody({ type: 'BOOT', seq: 1 }));
+  expect(duplicate.headers['x-firmware-update']).toBe('pending');
+});
+
+test('without a queued install the pending header is absent', async () => {
+  const res = await ping(pingBody({ type: 'BOOT', seq: 1 }));
+  expect(res.headers['x-firmware-update']).toBeUndefined();
 });
 
 test('a ping with the desired settings_version marks it applied', async () => {

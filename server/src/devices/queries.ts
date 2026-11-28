@@ -42,7 +42,7 @@ async function findLastUpdate(db: Executor, deviceId: string): Promise<DeviceVie
     .from(firmwareUpdateAttempt)
     .innerJoin(firmwareRelease, eq(firmwareRelease.id, firmwareUpdateAttempt.releaseId))
     .where(eq(firmwareUpdateAttempt.deviceId, deviceId))
-    .orderBy(desc(firmwareUpdateAttempt.createdAt))
+    .orderBy(desc(firmwareUpdateAttempt.createdAt), desc(firmwareUpdateAttempt.id))
     .limit(1);
   return row ?? null;
 }
