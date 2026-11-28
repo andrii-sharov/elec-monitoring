@@ -51,8 +51,8 @@ The platform is **free** for all users for now.
   settings, outage history, update status and the notification queue.
   [DATABASE.md](DATABASE.md) defines the schema.
 - A separate worker uses the same database to detect missed pings, check
-  update deadlines and deliver notifications. React apps and devices access
-  platform data through the API.
+  update deadlines and deliver notifications. The React client and devices
+  access platform data through the API.
 
 ## 3. Auth (custom)
 
@@ -131,7 +131,7 @@ only sends emails.
 - A user can have both a password and Google linked.
 - Client side: the client stores `{ intent, next }` in
   `sessionStorage['em.google']` and navigates to
-  `/api/auth/google?app=CLIENT&intent=…`. `/auth/google` shows a translated
+  `/api/auth/google?intent=…`. `/auth/google` shows a translated
   message for `?error=`. Otherwise it uses the refreshed session and goes to
   `next`: `/devices` by default for `LOGIN`, `/account` for `LINK`. A
   Google-only user who gets `reauth_required` on account deletion signs in
@@ -718,7 +718,7 @@ in their documented machine-readable formats across all languages.
 REST, admin, Telegram webhook, health and docs. It also covers auth,
 errors, rate limits, and request and response shapes.
 
-- One Express API serves devices and both React apps.
+- One Express API serves devices and the React client.
 - The client app uses the `/api/v1` endpoints with an access JWT.
 - Device endpoints, including the check-in, live under `/api/v1/device/*`.
 - The server generates the public OpenAPI document from its schemas and
@@ -894,7 +894,7 @@ Pages:
   unexpired invites the form is disabled with a hint. A viewer gets
   **Leave device** (with a confirmation), which returns to Devices.
 
-### Admin app (React)
+### Admin pages
 
 Admin pages live in the client app at `/admin`, in a lazy-loaded chunk.
 Only platform administrators see them. A signed-in account with the
@@ -909,14 +909,14 @@ The pages are read-only and show:
 ### Localization
 
 Keep keyed dictionaries for Ukrainian (`uk`), English (`en`) and Russian
-(`ru`) in the `shared/` workspace. Load them with i18next in both React apps and
+(`ru`) in the `shared/` workspace. Load them with i18next in the React client and
 on the server for generated messages, including emails and Telegram
 notifications. Translations ship
 with the app and server releases.
 
 Store each account's preferred `language` in its PostgreSQL profile.
 `GET /api/v1/me` returns it and `PATCH /api/v1/me` validates and saves
-changes from Account settings. Both React apps use the saved preference
+changes from Account settings. The React client uses the saved preference
 after sign-in. The server uses it when rendering outgoing messages as
 described in §7. If a recipient has no saved preference, use Ukrainian
 (`uk`), including invites sent to people without an account.
@@ -977,8 +977,8 @@ Rough numbers to plan for:
   scale to several instances.
 - API and worker share one codebase. Run both directly with Node.js 26 LTS
   on EC2. The initial staging deployment uses `systemd` and Caddy.
-- The client has its own Vercel project rooted at `client/`. Configure the SPA fallback to `index.html` for React Router
-  deep links; `client/vercel.json` rewrites every path to `/index.html`
+- The client has its own Vercel project rooted at `client/`. Configure
+  the SPA fallback to `index.html` for React Router deep links; `client/vercel.json` rewrites every path to `/index.html`
   (static files are served first). The manual steps are in
   [deploy/README.md](../deploy/README.md#client-app-on-vercel).
 - The client's only build-time setting is `VITE_API_URL`, the API origin.
@@ -987,11 +987,11 @@ Rough numbers to plan for:
   `https://staging-app.<domain>`. Preview `*.vercel.app` URLs can't sign
   in, because CORS and the refresh cookie allow only the stable origins.
 - The parent domain `<domain>` is `elec-monitoring.homes`.
-- Custom domains in production: the client app on the apex `https://<domain>`
-  and `https://api.<domain>`; `www.<domain>`
-  redirects to the apex. Staging: `staging-app.<domain>`
-  and `staging-api.<domain>`. Use these custom
-  domains for browser sign-in and refresh so the app and API are same-site.
+- Custom domains in production: the client app on the apex
+  `https://<domain>` and `https://api.<domain>`; `www.<domain>` redirects
+  to the apex. Staging: `staging-app.<domain>` and
+  `staging-api.<domain>`. Use these custom domains for browser sign-in
+  and refresh so the app and API are same-site.
 - Supabase: use the pooler connection string.
 - Keep staging and production separate. Staging uses its own API,
   worker, database, auth secrets and integration credentials. Assign
@@ -1060,7 +1060,7 @@ own host and Elastic IP.
 - Set up GitHub Actions as part of the V2 foundation. Run checks on pull
   requests and deploy branches. Require successful checks before merge.
 - Run `npm ci`, lint and formatting checks, TypeScript checks and builds
-  for the server and both React apps, Vitest for the API and worker,
+  for the server and the client, Vitest for the API and worker,
   and an ESP32-C3 firmware build as each package is added.
 - Deploy to staging after CI passes. Set up EC2 and perform the first
   release manually. A systemd timer on EC2 then checks the tip of `v2`

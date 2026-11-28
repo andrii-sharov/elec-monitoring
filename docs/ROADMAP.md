@@ -397,7 +397,7 @@ spanning bucket edges, and an open outage. 👤 Check the charts.
 ## M10 — Admin pages
 
 **Goal:** platform staff see health, devices and the notification queue.
-**Spec:** P §9 Admin app · A §5 · D §8.
+**Spec:** P §9 Admin pages · A §5 · D §8.
 
 - [ ] Admin endpoints (A §5) behind `requireAdmin`, not in OpenAPI; 5xx counter (Q11)
 - [ ] Script to grant and revoke `is_admin`
