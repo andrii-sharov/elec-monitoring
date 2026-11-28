@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import type { ApiErrorRecorder } from '../src/admin/apiErrors.ts';
 import type { Clock } from '../src/clock.ts';
 import type { GoogleClient, GoogleIdentity } from '../src/auth/google.ts';
 import type { EmailMessage, EmailSender } from '../src/email/sender.ts';
@@ -109,6 +110,15 @@ export class RecordingNotificationQueue implements NotificationQueue {
 
   powerBlip(_tx: Tx, event: OutageEvent): Promise<void> {
     this.calls.push({ kind: 'powerBlip', ...event });
+    return Promise.resolve();
+  }
+}
+
+export class RecordingApiErrors implements ApiErrorRecorder {
+  calls = 0;
+
+  record(): Promise<void> {
+    this.calls += 1;
     return Promise.resolve();
   }
 }

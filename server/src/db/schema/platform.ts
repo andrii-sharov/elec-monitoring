@@ -1,4 +1,4 @@
-import { index, integer, pgTable, text } from 'drizzle-orm/pg-core';
+import { index, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core';
 import { tstz } from '../types.ts';
 
 export const workerHeartbeat = pgTable('worker_heartbeat', {
@@ -15,4 +15,14 @@ export const rateLimitBucket = pgTable(
     count: integer().notNull(),
   },
   (t) => [index('rate_limit_bucket_window_start_idx').on(t.windowStart)],
+).enableRLS();
+
+export const apiErrorMinute = pgTable(
+  'api_error_minute',
+  {
+    minute: tstz().notNull(),
+    instanceId: text().notNull(),
+    count: integer().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.minute, t.instanceId] })],
 ).enableRLS();

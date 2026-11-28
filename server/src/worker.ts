@@ -1,9 +1,9 @@
-import { hostname } from 'node:os';
 import { systemClock } from './clock.ts';
 import { loadWorkerConfigOrExit } from './config.ts';
 import { createDb } from './db/client.ts';
 import { createEmailSender } from './email/sender.ts';
 import { createI18n } from './i18n.ts';
+import { instanceId as currentInstanceId } from './lib/instance.ts';
 import { checkOffline, queueDueOffAlerts } from './monitoring/offline.ts';
 import { runDeliveryLoop } from './notifications/deliveryLoop.ts';
 import { createPacer } from './notifications/pacer.ts';
@@ -23,7 +23,7 @@ const TELEGRAM_RATE_PER_S = 30;
 
 const config = loadWorkerConfigOrExit(process.env);
 const { db, close } = createDb(config.databaseUrl);
-const instanceId = `${hostname()}:${process.pid}`;
+const instanceId = currentInstanceId();
 const controller = new AbortController();
 const logger = console;
 

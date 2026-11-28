@@ -1,11 +1,13 @@
 import cookieParser from 'cookie-parser';
 import express, { type Express } from 'express';
+import type { ApiErrorRecorder } from '../admin/apiErrors.ts';
 import type { Clock } from '../clock.ts';
 import type { Config } from '../config.ts';
 import type { Db } from '../db/client.ts';
 import type { GoogleClient } from '../auth/google.ts';
 import type { EmailSender } from '../email/sender.ts';
 import type { FirmwareStore } from '../firmware/store.ts';
+import type { Instance } from '../lib/instance.ts';
 import type { Logger } from '../logger.ts';
 import type { NotificationQueue } from '../notifications/queue.ts';
 import type { TelegramClient } from '../notifications/telegram.ts';
@@ -44,6 +46,8 @@ export type AppDeps = {
   firmware: FirmwareStore;
   telegram: TelegramClient;
   webhooks: WebhookSender;
+  instance: Instance;
+  apiErrors: ApiErrorRecorder;
 };
 
 export function apiDocument(): OpenApiDocument {
@@ -111,6 +115,6 @@ export function createApp(deps: AppDeps, extraRoutes?: (app: Express) => void): 
   app.use(telegramWebhookRouter(deps));
   extraRoutes?.(app);
   app.use(notFound);
-  app.use(errorHandler(deps.logger));
+  app.use(errorHandler(deps.logger, deps.apiErrors));
   return app;
 }

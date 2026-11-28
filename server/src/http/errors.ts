@@ -1,6 +1,7 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { errorSchema, type ErrorCode, type ErrorDetail } from '@elec/shared/api';
 import { ZodError, type core } from 'zod';
+import type { ApiErrorRecorder } from '../admin/apiErrors.ts';
 import type { Logger } from '../logger.ts';
 
 export type { ErrorCode, ErrorDetail };
@@ -73,11 +74,12 @@ export const notFound: RequestHandler = () => {
   throw new HttpError(404, 'not_found', 'Not found');
 };
 
-export function errorHandler(logger: Logger): ErrorRequestHandler {
+export function errorHandler(logger: Logger, apiErrors: ApiErrorRecorder): ErrorRequestHandler {
   return (err, _req, res, _next) => {
     const httpError = toHttpError(err);
     if (!httpError) {
       logger.error(err);
+      void apiErrors.record();
       res.status(500).json({ error: { code: 'internal', message: 'Internal error' } });
       return;
     }

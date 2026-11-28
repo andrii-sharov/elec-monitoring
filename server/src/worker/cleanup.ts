@@ -1,7 +1,9 @@
 import { isNotNull, lt, or, sql } from 'drizzle-orm';
 import type { Clock } from '../clock.ts';
 import type { Db } from '../db/client.ts';
+import { API_ERROR_RETENTION_DAYS } from '../admin/apiErrors.ts';
 import {
+  apiErrorMinute,
   delivery,
   deviceDiagnostic,
   deviceInvite,
@@ -13,7 +15,7 @@ export const RETENTION_DAYS = 90;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type CleanupResult = Record<
-  'oneTimeTokens' | 'sessions' | 'invites' | 'deliveries' | 'diagnostics',
+  'oneTimeTokens' | 'sessions' | 'invites' | 'deliveries' | 'diagnostics' | 'apiErrors',
   number
 >;
 
@@ -46,6 +48,10 @@ export async function runCleanup(db: Db, clock: Clock): Promise<CleanupResult> {
     .delete(deviceDiagnostic)
     .where(lt(deviceDiagnostic.startedAt, before(RETENTION_DAYS)))
     .returning({ id: deviceDiagnostic.localId });
+  const apiErrors = await db
+    .delete(apiErrorMinute)
+    .where(lt(apiErrorMinute.minute, before(API_ERROR_RETENTION_DAYS)))
+    .returning({ minute: apiErrorMinute.minute });
 
   return {
     oneTimeTokens: tokens.length,
@@ -53,6 +59,7 @@ export async function runCleanup(db: Db, clock: Clock): Promise<CleanupResult> {
     invites: invites.length,
     deliveries: deliveries.length,
     diagnostics: diagnostics.length,
+    apiErrors: apiErrors.length,
   };
 }
 

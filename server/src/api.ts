@@ -1,3 +1,4 @@
+import { createApiErrorRecorder } from './admin/apiErrors.ts';
 import { systemClock } from './clock.ts';
 import { loadConfigOrExit } from './config.ts';
 import { createDb } from './db/client.ts';
@@ -6,6 +7,7 @@ import { createEmailSender } from './email/sender.ts';
 import { createFirmwareStore } from './firmware/store.ts';
 import { createApp } from './http/app.ts';
 import { listen } from './http/listen.ts';
+import { instanceId } from './lib/instance.ts';
 import { createNotificationQueue } from './notifications/queue.ts';
 import { createTelegramTransport } from './notifications/telegram.ts';
 import { createPgRateLimiter } from './rateLimit/limiter.ts';
@@ -13,6 +15,7 @@ import { createWebhookSender } from './webhooks/sender.ts';
 
 const config = loadConfigOrExit(process.env);
 const { db, close } = createDb(config.databaseUrl);
+const instance = { id: instanceId(), startedAt: systemClock.now() };
 const app = createApp({
   db,
   clock: systemClock,
@@ -25,6 +28,8 @@ const app = createApp({
   firmware: createFirmwareStore(config.firmware),
   telegram: createTelegramTransport(config.telegram, console),
   webhooks: createWebhookSender(),
+  instance,
+  apiErrors: createApiErrorRecorder(db, systemClock, instance.id, console),
 });
 
 async function shutdown(exitCode: number): Promise<never> {

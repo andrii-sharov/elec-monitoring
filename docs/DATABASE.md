@@ -107,14 +107,14 @@ erDiagram
     notification_channel ||--o{ delivery : "sent to"
 ```
 
-| Group               | Tables                                                   |
-| ------------------- | -------------------------------------------------------- |
-| Accounts and auth   | `app_user`, `session`, `refresh_token`, `one_time_token` |
-| Devices and sharing | `device`, `device_viewer`, `device_invite`               |
-| Firmware and OTA    | `firmware_release`, `firmware_update_attempt`            |
-| Monitoring history  | `device_boot`, `device_diagnostic`, `outage`             |
-| Notifications       | `notification_channel`, `device_channel`, `delivery`     |
-| Platform            | `worker_heartbeat`                                       |
+| Group               | Tables                                                      |
+| ------------------- | ----------------------------------------------------------- |
+| Accounts and auth   | `app_user`, `session`, `refresh_token`, `one_time_token`    |
+| Devices and sharing | `device`, `device_viewer`, `device_invite`                  |
+| Firmware and OTA    | `firmware_release`, `firmware_update_attempt`               |
+| Monitoring history  | `device_boot`, `device_diagnostic`, `outage`                |
+| Notifications       | `notification_channel`, `device_channel`, `delivery`        |
+| Platform            | `worker_heartbeat`, `rate_limit_bucket`, `api_error_minute` |
 
 ## 3. Accounts and auth
 
@@ -646,6 +646,7 @@ create index delivery_channel_created_idx on delivery (channel_id, created_at de
 create index delivery_due_idx on delivery (next_attempt_at) where status in ('QUEUED', 'RETRYING');
 create index delivery_channel_due_idx on delivery (channel_id, next_attempt_at, created_at, id)
   where status in ('QUEUED', 'RETRYING');
+create index delivery_failed_idx on delivery (last_attempt_at desc) where status = 'FAILED';
 ```
 
 - Every event belongs to an outage or power blip, so `outage_id` is
@@ -736,11 +737,28 @@ Fixed-window rate limit counters shared by all API instances. `key` is
 or IP address is stored. One upsert per request; a hit in a new window
 resets `count` to 1. The worker deletes rows older than one day.
 
+### `api_error_minute`
+
+```sql
+create table api_error_minute (
+  minute      timestamptz not null,
+  instance_id text not null,
+  count       integer not null,
+  primary key (minute, instance_id)
+);
+```
+
+A per-minute counter of API responses with status `500`. The error handler
+upserts `count = count + 1` for the current UTC minute without waiting for
+it, so a failed write is logged and never changes the response. `instance_id`
+is `${hostname()}:${process.pid}`, the same format the worker uses. The
+admin health endpoint sums it. The worker deletes rows older than 7 days.
+
 ### Not stored in the database
 
 - Google OAuth `state` and PKCE verifier: short-lived signed `httpOnly`
   cookie.
-- Access JWTs, translations, API error metrics (logs).
+- Access JWTs and translations.
 - Firmware images (§12, question 3).
 
 ## 9. Hot paths
@@ -757,6 +775,7 @@ Each query states the index it relies on.
 | My devices                | `device where owner_id = $1` + `device_viewer where user_id = $1`                                                           | `device_owner_id_idx`, `device_viewer_user_id_idx` |
 | Outage history            | `where device_id = $1 and (started_at, id) < ($cursor) order by started_at desc, id desc limit $n`                          | `outage_device_started_idx`                        |
 | Stats                     | `where device_id = $1 and started_at < $to and (ended_at is null or ended_at > $from)`                                      | `outage_device_started_idx`                        |
+| Failed deliveries (admin) | `where status = 'FAILED' order by last_attempt_at desc limit 50`                                                            | `delivery_failed_idx`                              |
 | Delivery log              | `where channel_id = $1 and (created_at, id) < ($cursor) order by created_at desc, id desc`                                  | `delivery_channel_created_idx`                     |
 
 - **Lock order.** Always lock the `device` row first, then outages,
@@ -818,6 +837,7 @@ Cascades implement the spec without extra code:
 | `device_invite`                 | Delete 30 days after `expires_at`                                                      |
 | `rate_limit_bucket`             | Delete when `window_start` is older than one day (worker, every tick)                  |
 | `delivery`, `device_diagnostic` | Delete after 90 days (`delivery.created_at`, `device_diagnostic.started_at`)           |
+| `api_error_minute`              | Delete after 7 days (`minute`)                                                         |
 | `outage`, `device_boot`         | Keep (history and statistics)                                                          |
 
 ## 11. Migrations

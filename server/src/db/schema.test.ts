@@ -61,6 +61,7 @@ describe('migrations', () => {
       `select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' order by relname`,
     );
     expect(tables.map((r) => r.relname)).toEqual([
+      'api_error_minute',
       'app_user',
       'delivery',
       'device',

@@ -6,6 +6,7 @@ import { createDevice } from '../../test/devices.ts';
 import { seedDelivery } from '../../test/deliveries.ts';
 import { FakeClock } from '../../test/fakes.ts';
 import {
+  apiErrorMinute,
   appUser,
   delivery,
   deviceBoot,
@@ -125,6 +126,19 @@ describe('runCleanup', () => {
     expect(await t.db.select().from(deviceDiagnostic)).toHaveLength(1);
     expect(await t.db.select().from(outage)).toHaveLength(1);
     expect(await t.db.select().from(deviceBoot)).toHaveLength(1);
+  });
+});
+
+describe('runCleanup api errors', () => {
+  test('deletes api error rows older than 7 days only', async () => {
+    await t.db.delete(apiErrorMinute);
+    await t.db.insert(apiErrorMinute).values([
+      { minute: ago(8 * D), instanceId: 'a', count: 1 },
+      { minute: ago(6 * D), instanceId: 'a', count: 1 },
+    ]);
+    const result = await runCleanup(t.db, clock);
+    expect(result.apiErrors).toBe(1);
+    expect(await t.db.select().from(apiErrorMinute)).toHaveLength(1);
   });
 });
 
