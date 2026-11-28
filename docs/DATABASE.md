@@ -765,18 +765,19 @@ admin health endpoint sums it. The worker deletes rows older than 7 days.
 
 Each query states the index it relies on.
 
-| Path                      | Query shape                                                                                                                 | Index                                              |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| Device check-in           | `select … from device where token_hash = $1 for update`                                                                     | `device.token_hash` unique                         |
-| Offline check (every 2 s) | `select id from device where state = 'ONLINE' and offline_at <= now() order by offline_at limit 100 for update skip locked` | `device_offline_at_idx`                            |
-| OTA deadline check        | `firmware_update_attempt where status = 'INSTALLING' and window_ends_at <= now()`, then lock the device                     | `firmware_update_attempt_window_idx`               |
-| Due OFF alerts            | `outage where ended_at is null and off_alert_queued_at is null and off_alert_due_at <= now()`                               | `outage_off_alert_due_idx`                         |
-| Delivery queue            | `delivery where status in ('QUEUED', 'RETRYING') and next_attempt_at <= now() … for update skip locked`                     | `delivery_due_idx`                                 |
-| My devices                | `device where owner_id = $1` + `device_viewer where user_id = $1`                                                           | `device_owner_id_idx`, `device_viewer_user_id_idx` |
-| Outage history            | `where device_id = $1 and (started_at, id) < ($cursor) order by started_at desc, id desc limit $n`                          | `outage_device_started_idx`                        |
-| Stats                     | `where device_id = $1 and started_at < $to and (ended_at is null or ended_at > $from)`                                      | `outage_device_started_idx`                        |
-| Failed deliveries (admin) | `where status = 'FAILED' order by last_attempt_at desc limit 50`                                                            | `delivery_failed_idx`                              |
-| Delivery log              | `where channel_id = $1 and (created_at, id) < ($cursor) order by created_at desc, id desc`                                  | `delivery_channel_created_idx`                     |
+| Path                      | Query shape                                                                                                                   | Index                                                                |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Device check-in           | `select … from device where token_hash = $1 for update`                                                                       | `device.token_hash` unique                                           |
+| Offline check (every 2 s) | `select id from device where state = 'ONLINE' and offline_at <= now() order by offline_at limit 100 for update skip locked`   | `device_offline_at_idx`                                              |
+| OTA deadline check        | `firmware_update_attempt where status = 'INSTALLING' and window_ends_at <= now()`, then lock the device                       | `firmware_update_attempt_window_idx`                                 |
+| Due OFF alerts            | `outage where ended_at is null and off_alert_queued_at is null and off_alert_due_at <= now()`                                 | `outage_off_alert_due_idx`                                           |
+| Delivery queue            | `delivery where status in ('QUEUED', 'RETRYING') and next_attempt_at <= now() … for update skip locked`                       | `delivery_due_idx`                                                   |
+| My devices                | `device where owner_id = $1` + `device_viewer where user_id = $1`                                                             | `device_owner_id_idx`, `device_viewer_user_id_idx`                   |
+| Outage history            | `where device_id = $1 and (started_at, id) < ($cursor) order by started_at desc, id desc limit $n`                            | `outage_device_started_idx`                                          |
+| Stats                     | `where device_id = $1 and started_at < $to and (ended_at is null or ended_at > $from)`                                        | `outage_device_started_idx`                                          |
+| Failed deliveries (admin) | `where status = 'FAILED' order by last_attempt_at desc limit 50`                                                              | `delivery_failed_idx`                                                |
+| Device search (admin)     | `device join app_user` with name/email/phone `like`, `order by created_at desc, id desc`; last attempt as a lateral `limit 1` | none (plain scan); lateral uses `firmware_update_attempt_device_idx` |
+| Delivery log              | `where channel_id = $1 and (created_at, id) < ($cursor) order by created_at desc, id desc`                                    | `delivery_channel_created_idx`                                       |
 
 - **Lock order.** Always lock the `device` row first, then outages,
   attempts and deliveries. Check-in, OTA and worker handlers all follow it,

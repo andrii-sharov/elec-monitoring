@@ -440,7 +440,11 @@ Device object (`GET /devices/:id`, items of `GET /devices`):
     "quiet_hours": { "start": "23:00", "end": "07:00" },
     "auto_update": false
   },
-  "settings_sync": { "desired_version": 3, "applied_version": 2, "pending": true },
+  "settings_sync": {
+    "desired_version": 3,
+    "applied_version": 2,
+    "pending": true
+  },
   "firmware": {
     "version": "2.0.0",
     "available": "2.1.0",
@@ -538,7 +542,10 @@ is published.
     {
       "chipFamily": "ESP32-C3",
       "parts": [
-        { "path": "https://api.<domain>/api/v1/firmware/images/2.0.0/factory.bin", "offset": 0 }
+        {
+          "path": "https://api.<domain>/api/v1/firmware/images/2.0.0/factory.bin",
+          "offset": 0
+        }
       ]
     }
   ]
@@ -1042,7 +1049,11 @@ or Telegram chat IDs. Owner email and phone are allowed.
       "status": "MISSING"
     }
   ],
-  "errors": { "last_hour": 0, "last_24h": 4, "last_error_at": "2026-11-28T03:12:00.000Z" }
+  "errors": {
+    "last_hour": 0,
+    "last_24h": 4,
+    "last_error_at": "2026-11-28T03:12:00.000Z"
+  }
 }
 ```
 
@@ -1058,6 +1069,97 @@ or Telegram chat IDs. Owner email and phone are allowed.
   (`api_error_minute`) over the last hour and the last 24 h.
   `last_error_at` is the newest minute with an error in the last 24 h,
   or `null`.
+
+`GET /api/admin/devices/summary`:
+
+```json
+{
+  "total": 120,
+  "by_state": { "PENDING": 3, "ONLINE": 100, "OFFLINE": 15, "UPDATING": 2 },
+  "by_firmware": [
+    { "version": "1.2.0", "count": 80 },
+    { "version": null, "count": 3 }
+  ]
+}
+```
+
+- `by_state` always has all four states. `by_firmware` is ordered by
+  `count` descending, then `version` ascending, with `null` (no firmware
+  reported yet) last.
+
+`GET /api/admin/devices?q&state&firmware&cursor&limit` returns
+`{ "items": [AdminDevice], "next_cursor": string | null }`:
+
+```json
+{
+  "id": "c1c0…",
+  "name": "Home",
+  "state": "ONLINE",
+  "state_since": "2026-11-28T08:00:00.000Z",
+  "last_seen_at": "2026-11-28T11:59:40.000Z",
+  "fw_version": "1.2.0",
+  "created_at": "2026-11-01T10:00:00.000Z",
+  "owner": {
+    "id": "9f3a…",
+    "name": "John",
+    "email": "john@example.com",
+    "phone": null
+  },
+  "last_update": {
+    "status": "FINISHED",
+    "outcome": "SUCCEEDED",
+    "to_version": "1.2.0",
+    "finished_at": "2026-11-20T09:05:00.000Z"
+  }
+}
+```
+
+- `q` is trimmed, 1-100 characters. A UUID matches `device.id` exactly.
+  Anything else matches the device name (case-insensitive substring), the
+  owner email (case-insensitive prefix) or the owner phone (prefix).
+  `%`, `_` and `\` match literally.
+- `state` is one of the four device states. `firmware` matches
+  `fw_version` exactly. Filters combine with `q`.
+- Newest first (`created_at desc, id desc`). `limit` is 1-100, default 50.
+  An invalid `cursor` answers `400 validation_error`.
+- `last_update` is the device's newest update attempt by `created_at`,
+  with `to_version` from the release, or `null` without attempts.
+
+`GET /api/admin/devices/:id` returns the `AdminDevice` fields plus:
+
+```json
+{
+  "viewers": 2,
+  "settings": {
+    "ping_interval_s": 20,
+    "offline_timeout_s": 40,
+    "settings_version": 3,
+    "applied_settings_version": 3,
+    "auto_update": false
+  },
+  "telemetry": { "rssi": -61, "uptime_s": 5400, "boot_id": "b738…" },
+  "recent_outages": [],
+  "recent_updates": [
+    {
+      "id": "5d2e…",
+      "status": "FINISHED",
+      "outcome": "SUCCEEDED",
+      "to_version": "1.2.0",
+      "running_version": "1.2.0",
+      "created_at": "2026-11-20T09:00:00.000Z",
+      "started_at": "2026-11-20T09:01:00.000Z",
+      "finished_at": "2026-11-20T09:05:00.000Z"
+    }
+  ]
+}
+```
+
+- `recent_outages` are the 10 newest by `started_at` (same item shape as
+  the client API). `recent_updates` are the 5 newest attempts.
+- `viewers` counts accounts the device is shared with. A device that
+  never checked in has `null` for `last_seen_at`, `fw_version` and all
+  telemetry fields, and empty arrays.
+- An unknown or malformed ID answers `404 not_found`.
 
 ## 6. Telegram webhook
 

@@ -45,7 +45,7 @@ const paths: Array<[string, (id: string) => string]> = [
   ['notifications', () => '/api/admin/notifications'],
 ];
 
-const implemented = new Set(['health']);
+const implemented = new Set(['health', 'devices summary', 'devices', 'device detail']);
 
 describe.each(paths)('GET %s', (_name, path) => {
   it('answers 401 without a token', async () => {
