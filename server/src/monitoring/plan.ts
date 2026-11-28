@@ -12,7 +12,12 @@ export type DeviceSnapshot = {
   networkPauseUntil: Date | null;
 };
 
-export type OpenOutage = { id: string; startedAt: Date; offAlertQueuedAt: Date | null };
+export type OpenOutage = {
+  id: string;
+  startedAt: Date;
+  offAlertQueuedAt: Date | null;
+  otaAttemptId: string | null;
+};
 
 export type CheckInFacts = { bootId: string; seq: number; resetReason: ResetReason };
 
@@ -74,7 +79,9 @@ function planOffline(
 ): CheckInPlan {
   const recovered = { action: 'ACCEPT', state: 'ONLINE', stateSince: now } as const;
   if (!open) return { ...recovered, event: null };
-  const cause = classifyCause({ previousBootId: device.bootId, ...checkIn });
+  const cause = open.otaAttemptId
+    ? 'UNKNOWN'
+    : classifyCause({ previousBootId: device.bootId, ...checkIn });
   if (cause === 'NETWORK' && !open.offAlertQueuedAt && insidePause(device, open.startedAt, now)) {
     return { ...recovered, event: { type: 'DISCARD_OUTAGE', outageId: open.id } };
   }

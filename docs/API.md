@@ -62,7 +62,7 @@ Validation errors add `details`:
 | 403  | `not_verified`          | Account without a verified email or phone creates a device                        |
 | 404  | `not_found`             | Missing, or the caller has no access (do not leak existence)                      |
 | 409  | `conflict`              | State does not allow the action (see each endpoint)                               |
-| 410  | `expired`               | Pairing code, invite or email link expired or used                                |
+| 410  | `expired`               | Pairing code, invite or email link expired or used, or the OTA window passed      |
 | 416  | `range_not_satisfiable` | Firmware download `Range` outside the image, with `Content-Range: bytes */<size>` |
 | 429  | `rate_limited`          | Limit exceeded, with `Retry-After`                                                |
 | 500  | `internal`              | Unexpected error                                                                  |
@@ -310,11 +310,11 @@ In the `pending` payload, `sha256` and `signature` are lowercase hex and
 { "attempt_id": "a1b2…", "window_ends_at": "2026-11-21T16:52:00Z" }
 ```
 
-- Device goes `UPDATING`. Does not advance `last_seen_at`.
+- Device goes `UPDATING` with `state_since = now`. Does not advance
+  `last_seen_at`. The window is 10 min.
 - Retries with the same attempt return the original deadline.
-- `409 conflict` if the attempt was cancelled, already finished, or the
-  device is not `ONLINE`. `410 expired` if the window already passed.
 - The device installs only after an unexpired `200`.
+- Same limit as `pending` (30 / min per device).
 
 ### `POST /api/v1/device/updates/:id/result`
 
@@ -331,12 +331,27 @@ In the `pending` payload, `sha256` and `signature` are lowercase hex and
 `outcome`: `SUCCEEDED` | `FAILED` | `ROLLED_BACK`. `204`.
 
 - Before the deadline: close the window, device → `ONLINE`, fresh
-  offline timeout. The reported `boot_id` becomes the new baseline, so
-  the reboot is not a power blip.
-- After the deadline: record the outcome and close the matching outage.
-  The recorded downtime stays.
+  offline timeout. The reported `boot_id` becomes the new baseline
+  (`seq` cleared, `fw` = `running_version`, a `SOFTWARE` boot recorded),
+  so the next `BOOT` is not a power blip.
+- After the deadline: record the outcome and close the outage opened at
+  the deadline (cause `UNKNOWN`). The recorded downtime stays.
 - Idempotent: repeats return `204` without a second state change or
   notification. A result for an old attempt does not change a newer one.
+- Does not advance `last_seen_at`. Same limit as `pending`.
+
+How `start` and `result` answer for each attempt state:
+
+| Attempt                                        | `start`                                                                     | `result`                                                                                                                                                                                               |
+| ---------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| not this device's                              | `404`                                                                       | `404`                                                                                                                                                                                                  |
+| `QUEUED`, device `ONLINE`, version matches     | → `INSTALLING`, device `UPDATING`, `state_since = now`, `offline_at = null` | `409`                                                                                                                                                                                                  |
+| `QUEUED`, device not `ONLINE` or wrong version | `409`                                                                       | `409`                                                                                                                                                                                                  |
+| `INSTALLING`, window open                      | `200`, stored deadline                                                      | → `FINISHED` + outcome columns, device `ONLINE`                                                                                                                                                        |
+| `INSTALLING`, window passed                    | `410 expired`                                                               | expire the attempt (→ `TIMED_OUT`, outage from the deadline), then as the late row below                                                                                                               |
+| `TIMED_OUT`, no outcome                        | `410`                                                                       | fill outcome columns. If the open outage has this `ota_attempt_id`: close it (cause `UNKNOWN`, kind from the gap), notify `recovery` if its OFF alert was queued, else `summary`, then device `ONLINE` |
+| `FINISHED` or `TIMED_OUT` with outcome         | `409` / `410`                                                               | `204`, no change                                                                                                                                                                                       |
+| `CANCELLED`                                    | `409`                                                                       | `409`                                                                                                                                                                                                  |
 
 ## 3. Auth API
 

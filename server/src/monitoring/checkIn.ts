@@ -5,6 +5,7 @@ import { device, deviceBoot, firmwareUpdateAttempt, outage } from '../db/schema/
 import type { DeviceRow } from '../devices/access.ts';
 import { appliedSettingsChanges } from '../devices/settings.ts';
 import type { AppDeps } from '../http/app.ts';
+import type { NotificationQueue } from '../notifications/queue.ts';
 import { storeWifiReport, type WifiReport } from './diagnostics.ts';
 import { planCheckIn, type CheckInEvent } from './plan.ts';
 import { offlineDeadline } from './rules.ts';
@@ -31,6 +32,25 @@ export type CheckInReply = {
 
 type Deps = Pick<AppDeps, 'db' | 'clock' | 'logger' | 'notifications'>;
 
+export async function closeOutage(
+  notifications: NotificationQueue,
+  tx: Tx,
+  deviceId: string,
+  open: { startedAt: Date } | undefined,
+  event: Extract<CheckInEvent, { type: 'CLOSE_OUTAGE' }>,
+  now: Date,
+): Promise<void> {
+  const startedAt = open?.startedAt ?? now;
+  const endedAt = startedAt.getTime() > now.getTime() ? startedAt : now;
+  await tx
+    .update(outage)
+    .set({ endedAt, cause: event.cause, kind: event.kind })
+    .where(eq(outage.id, event.outageId));
+  const closed = { deviceId, outageId: event.outageId };
+  if (event.notify === 'RECOVERY') await notifications.recovery(tx, closed);
+  else await notifications.summary(tx, closed);
+}
+
 async function persistEvent(
   deps: Deps,
   tx: Tx,
@@ -45,15 +65,7 @@ async function persistEvent(
     return;
   }
   if (event.type === 'CLOSE_OUTAGE') {
-    const startedAt = open?.startedAt ?? now;
-    const endedAt = startedAt.getTime() > now.getTime() ? startedAt : now;
-    await tx
-      .update(outage)
-      .set({ endedAt, cause: event.cause, kind: event.kind })
-      .where(eq(outage.id, event.outageId));
-    const closed = { deviceId, outageId: event.outageId };
-    if (event.notify === 'RECOVERY') await deps.notifications.recovery(tx, closed);
-    else await deps.notifications.summary(tx, closed);
+    await closeOutage(deps.notifications, tx, deviceId, open, event, now);
     return;
   }
   const [inserted] = await tx

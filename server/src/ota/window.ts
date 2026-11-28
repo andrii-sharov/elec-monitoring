@@ -1,0 +1,202 @@
+import type { UpdateOutcome } from '@elec/shared';
+import { and, eq, isNull } from 'drizzle-orm';
+import type { Tx } from '../db/client.ts';
+import {
+  device,
+  deviceBoot,
+  firmwareRelease,
+  firmwareUpdateAttempt,
+  outage,
+} from '../db/schema/index.ts';
+import type { DeviceRow } from '../devices/access.ts';
+import type { AttemptRow, OutageRow } from '../devices/queries.ts';
+import type { AppDeps } from '../http/app.ts';
+import { HttpError } from '../http/errors.ts';
+import { closeOutage } from '../monitoring/checkIn.ts';
+import { classifyKind, offlineDeadline } from '../monitoring/rules.ts';
+
+export const OTA_WINDOW_S = 600;
+
+type Deps = Pick<AppDeps, 'db' | 'clock' | 'notifications'>;
+
+type StartInput = { deviceId: string; attemptId: string; version: string; bootId: string };
+
+type ResultInput = {
+  deviceId: string;
+  attemptId: string;
+  outcome: UpdateOutcome;
+  runningVersion: string;
+  bootId: string;
+};
+
+type Locked = {
+  device: DeviceRow;
+  open: OutageRow | undefined;
+  attempt: AttemptRow;
+  version: string;
+};
+
+async function lockAll(tx: Tx, deviceId: string, attemptId: string): Promise<Locked> {
+  const [current] = await tx.select().from(device).where(eq(device.id, deviceId)).for('update');
+  if (!current) throw new HttpError(401, 'unauthorized', 'Unauthorized');
+  const [open] = await tx
+    .select()
+    .from(outage)
+    .where(and(eq(outage.deviceId, deviceId), isNull(outage.endedAt)))
+    .for('update');
+  const [row] = await tx
+    .select({ attempt: firmwareUpdateAttempt, version: firmwareRelease.version })
+    .from(firmwareUpdateAttempt)
+    .innerJoin(firmwareRelease, eq(firmwareRelease.id, firmwareUpdateAttempt.releaseId))
+    .where(
+      and(eq(firmwareUpdateAttempt.id, attemptId), eq(firmwareUpdateAttempt.deviceId, deviceId)),
+    )
+    .for('update', { of: firmwareUpdateAttempt });
+  if (!row) throw new HttpError(404, 'not_found', 'Firmware update not found');
+  return { device: current, open, ...row };
+}
+
+const conflict = (message: string) => new HttpError(409, 'conflict', message);
+const expired = () => new HttpError(410, 'expired', 'The update window has passed');
+
+const windowOpen = (attempt: AttemptRow, now: Date) =>
+  attempt.windowEndsAt !== null && attempt.windowEndsAt.getTime() > now.getTime();
+
+export async function startUpdate(deps: Deps, input: StartInput): Promise<{ windowEndsAt: Date }> {
+  return deps.db.transaction(async (tx) => {
+    const now = deps.clock.now();
+    const {
+      device: current,
+      attempt,
+      version,
+    } = await lockAll(tx, input.deviceId, input.attemptId);
+    switch (attempt.status) {
+      case 'QUEUED': {
+        if (current.state !== 'ONLINE') throw conflict('The device is not online');
+        if (version !== input.version) throw conflict('The version does not match the update');
+        const windowEndsAt = new Date(now.getTime() + OTA_WINDOW_S * 1000);
+        await tx
+          .update(firmwareUpdateAttempt)
+          .set({ status: 'INSTALLING', startBootId: input.bootId, startedAt: now, windowEndsAt })
+          .where(eq(firmwareUpdateAttempt.id, attempt.id));
+        await tx
+          .update(device)
+          .set({ state: 'UPDATING', stateSince: now, offlineAt: null })
+          .where(eq(device.id, current.id));
+        return { windowEndsAt };
+      }
+      case 'INSTALLING':
+        if (!windowOpen(attempt, now)) throw expired();
+        return { windowEndsAt: attempt.windowEndsAt! };
+      case 'TIMED_OUT':
+        throw expired();
+      default:
+        throw conflict('The update was cancelled or has finished');
+    }
+  });
+}
+
+export async function recordUpdateResult(deps: Deps, input: ResultInput): Promise<void> {
+  await deps.db.transaction(async (tx) => {
+    const now = deps.clock.now();
+    const locked = await lockAll(tx, input.deviceId, input.attemptId);
+    const { device: current, attempt } = locked;
+    let open = locked.open;
+    if (attempt.status === 'QUEUED' || attempt.status === 'CANCELLED') {
+      throw conflict('The update has not started');
+    }
+    if (attempt.outcome !== null) return;
+
+    const outcome = {
+      outcome: input.outcome,
+      runningVersion: input.runningVersion,
+      resultBootId: input.bootId,
+      finishedAt: now,
+    };
+    const restore = { bootId: input.bootId, runningVersion: input.runningVersion, now };
+
+    if (attempt.status === 'INSTALLING' && windowOpen(attempt, now)) {
+      await tx
+        .update(firmwareUpdateAttempt)
+        .set({ status: 'FINISHED', ...outcome })
+        .where(eq(firmwareUpdateAttempt.id, attempt.id));
+      await restoreAfterUpdate(tx, current, restore);
+      return;
+    }
+    if (attempt.status === 'INSTALLING') {
+      open = await expireAttempt(tx, deps, { device: current, attempt, now });
+    }
+
+    await tx
+      .update(firmwareUpdateAttempt)
+      .set(outcome)
+      .where(eq(firmwareUpdateAttempt.id, attempt.id));
+    if (open?.otaAttemptId !== attempt.id) return;
+    await closeOutage(
+      deps.notifications,
+      tx,
+      current.id,
+      open,
+      {
+        type: 'CLOSE_OUTAGE',
+        outageId: open.id,
+        cause: 'UNKNOWN',
+        kind: classifyKind(open.startedAt, now, current.shortOutageThresholdS),
+        notify: open.offAlertQueuedAt ? 'RECOVERY' : 'SUMMARY',
+      },
+      now,
+    );
+    await restoreAfterUpdate(tx, current, restore);
+  });
+}
+
+export async function expireAttempt(
+  tx: Tx,
+  _deps: Deps,
+  { device: current, attempt, now }: { device: DeviceRow; attempt: AttemptRow; now: Date },
+): Promise<OutageRow> {
+  const startedAt = attempt.windowEndsAt ?? now;
+  await tx
+    .update(firmwareUpdateAttempt)
+    .set({ status: 'TIMED_OUT' })
+    .where(eq(firmwareUpdateAttempt.id, attempt.id));
+  await tx
+    .update(device)
+    .set({ state: 'OFFLINE', stateSince: startedAt, offlineAt: null })
+    .where(eq(device.id, current.id));
+  const [opened] = await tx
+    .insert(outage)
+    .values({
+      deviceId: current.id,
+      type: 'OUTAGE',
+      startedAt,
+      otaAttemptId: attempt.id,
+      offAlertDueAt: now,
+      createdAt: now,
+    })
+    .returning();
+  return opened!;
+}
+
+export async function restoreAfterUpdate(
+  tx: Tx,
+  current: DeviceRow,
+  { bootId, runningVersion, now }: { bootId: string; runningVersion: string; now: Date },
+): Promise<void> {
+  const newBoot = current.bootId !== bootId;
+  if (newBoot) {
+    await tx
+      .insert(deviceBoot)
+      .values({ deviceId: current.id, bootId, resetReason: 'SOFTWARE', firstSeenAt: now })
+      .onConflictDoNothing();
+  }
+  await tx
+    .update(device)
+    .set({
+      state: 'ONLINE',
+      stateSince: now,
+      offlineAt: offlineDeadline(now, current),
+      ...(newBoot && { bootId, seq: null, fwVersion: runningVersion }),
+    })
+    .where(eq(device.id, current.id));
+}

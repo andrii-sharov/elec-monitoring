@@ -1,10 +1,11 @@
+import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { testApp, testConfig } from '../../../test/app.ts';
 import { createUser } from '../../../test/auth.ts';
 import { createTestDb, type TestDb } from '../../../test/db.ts';
 import { pairDevice } from '../../../test/devices.ts';
-import { appUser, firmwareRelease } from '../../db/schema/index.ts';
+import { appUser, device, firmwareRelease } from '../../db/schema/index.ts';
 import { versionCode } from '../../firmware/releases.ts';
 import { memoryStore } from '../../firmware/store.ts';
 import { queueInstall } from '../../ota/install.ts';
@@ -57,6 +58,9 @@ const get = (path: string, range?: string) => {
   const req = request(app()).get(path).set('Authorization', `Bearer ${token}`);
   return range ? req.set('Range', range) : req;
 };
+
+const post = (path: string, body: object, rateLimiter?: RateLimiter) =>
+  request(app(rateLimiter)).post(path).set('Authorization', `Bearer ${token}`).send(body);
 
 const binary = (res: request.Response) => new Uint8Array(res.body as Buffer);
 
@@ -174,5 +178,85 @@ describe('GET /api/v1/device/firmware/:version', () => {
       .get('/api/v1/device/firmware/2.1.0')
       .set('Authorization', `Bearer ${token}`);
     expect(seen).toEqual(['10/600']);
+  });
+});
+
+describe('POST /api/v1/device/updates/:id/start and result', () => {
+  const bootId = 'b738bb72-4172-4edd-8b30-8d5219d8f5f3';
+  let attemptId: string;
+
+  beforeEach(async () => {
+    await release('2.1.0');
+    await t.db
+      .update(device)
+      .set({ state: 'ONLINE', lastSeenAt: published, offlineAt: published, bootId, seq: 3 })
+      .where(eq(device.id, deviceId));
+    attemptId = (await queueInstall(t.db, { deviceId, userId, now: published })).attempt.id;
+  });
+
+  const start = (id = attemptId, body: object = { version: '2.1.0', boot_id: bootId }) =>
+    post(`/api/v1/device/updates/${id}/start`, body);
+  const finish = (id = attemptId, body: object = {}) =>
+    post(`/api/v1/device/updates/${id}/result`, {
+      outcome: 'SUCCEEDED',
+      running_version: '2.1.0',
+      boot_id: bootId,
+      ...body,
+    });
+
+  test('start answers the attempt and the window deadline', async () => {
+    const res = await start();
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ attempt_id: attemptId, window_ends_at: '2026-11-21T16:52:00.000Z' });
+  });
+
+  test('result answers 204', async () => {
+    await start();
+    const res = await finish();
+    expect(res.status).toBe(204);
+    const [row] = await t.db.select().from(device).where(eq(device.id, deviceId));
+    expect(row?.state).toBe('ONLINE');
+  });
+
+  test('an unknown outcome is 400', async () => {
+    await start();
+    expect((await finish(attemptId, { outcome: 'DONE' })).status).toBe(400);
+  });
+
+  test('a start without boot_id is 400', async () => {
+    expect((await start(attemptId, { version: '2.1.0' })).status).toBe(400);
+  });
+
+  test('a malformed attempt id is 400', async () => {
+    expect((await start('nope')).status).toBe(400);
+    expect((await finish('nope')).status).toBe(400);
+  });
+
+  test('an offline device answers 409 conflict', async () => {
+    await t.db
+      .update(device)
+      .set({ state: 'OFFLINE', offlineAt: null })
+      .where(eq(device.id, deviceId));
+    const res = await start();
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('conflict');
+  });
+
+  test('no token is 401', async () => {
+    const res = await request(app()).post(`/api/v1/device/updates/${attemptId}/start`).send({});
+    expect(res.status).toBe(401);
+  });
+
+  test('start and result use the shared device api limit', async () => {
+    const keys: string[] = [];
+    const limiter: RateLimiter = {
+      hit: async (key, rule) => {
+        keys.push(`${key.split(':')[0]}/${rule.limit}`);
+        return { allowed: true, retryAfterS: 0 };
+      },
+    };
+    await post(`/api/v1/device/updates/${attemptId}/start`, {}, limiter);
+    await post(`/api/v1/device/updates/${attemptId}/result`, {}, limiter);
+    expect(keys).toEqual(['device-api/30', 'device-api/30']);
   });
 });

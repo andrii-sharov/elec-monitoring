@@ -23,10 +23,14 @@ function device(overrides: Partial<DeviceSnapshot> = {}): DeviceSnapshot {
 const sameBoot = (seq = 6) => ({ bootId: 'A', seq, resetReason: 'POWER_ON' as ResetReason });
 const newBoot = (resetReason: ResetReason) => ({ bootId: 'B', seq: 1, resetReason });
 
-const openOutage = (offAlertQueuedAt: Date | null): OpenOutage => ({
+const openOutage = (
+  offAlertQueuedAt: Date | null,
+  otaAttemptId: string | null = null,
+): OpenOutage => ({
   id: 'o1',
   startedAt: T,
   offAlertQueuedAt,
+  otaAttemptId,
 });
 
 describe('duplicates', () => {
@@ -153,6 +157,17 @@ describe('OFFLINE', () => {
     expect(planCheckIn(offline, openOutage(null), newBoot('SOFTWARE'), at(300))).toMatchObject({
       event: { cause: 'UNKNOWN' },
     });
+  });
+
+  test('an outage opened at a missed OTA deadline closes as UNKNOWN', () => {
+    expect(planCheckIn(offline, openOutage(null, 'a1'), sameBoot(), at(300))).toMatchObject({
+      event: { type: 'CLOSE_OUTAGE', cause: 'UNKNOWN', notify: 'SUMMARY' },
+    });
+  });
+
+  test('the network pause does not drop an OTA deadline outage', () => {
+    const plan = planCheckIn(paused(), openOutage(null, 'a1'), sameBoot(), at(180));
+    expect(plan).toMatchObject({ event: { type: 'CLOSE_OUTAGE', cause: 'UNKNOWN' } });
   });
 
   test('no open outage just goes ONLINE', () => {
