@@ -34,10 +34,10 @@ async function loadWorkers(db: Db, now: Date): Promise<AdminWorker[]> {
 }
 
 async function loadErrors(db: Db, now: Date): Promise<AdminHealth['errors']> {
-  const hourAgo = new Date(now.getTime() - HOUR_MS);
+  const hourAgo = new Date(now.getTime() - HOUR_MS).toISOString();
   const [row] = await db
     .select({
-      lastHour: sql<number>`coalesce(sum(${apiErrorMinute.count}) filter (where ${apiErrorMinute.minute} >= ${hourAgo}), 0)::int`,
+      lastHour: sql<number>`coalesce(sum(${apiErrorMinute.count}) filter (where ${apiErrorMinute.minute} >= ${hourAgo}::timestamptz), 0)::int`,
       last24h: sql<number>`coalesce(sum(${apiErrorMinute.count}), 0)::int`,
       lastErrorAt: max(apiErrorMinute.minute),
     })

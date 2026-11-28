@@ -14,8 +14,8 @@ async function loadQueue(db: Db, now: Date): Promise<AdminNotifications['queue']
       type: notificationChannel.type,
       queued: sql<number>`count(*) filter (where ${delivery.status} = 'QUEUED')::int`,
       retrying: sql<number>`count(*) filter (where ${delivery.status} = 'RETRYING')::int`,
-      due: sql<number>`count(*) filter (where ${delivery.nextAttemptAt} <= ${now})::int`,
-      oldestDueAt: sql<Date | null>`min(${delivery.nextAttemptAt}) filter (where ${delivery.nextAttemptAt} <= ${now})`,
+      due: sql<number>`count(*) filter (where ${delivery.nextAttemptAt} <= ${now.toISOString()}::timestamptz)::int`,
+      oldestDueAt: sql<Date | null>`min(${delivery.nextAttemptAt}) filter (where ${delivery.nextAttemptAt} <= ${now.toISOString()}::timestamptz)`,
     })
     .from(delivery)
     .innerJoin(notificationChannel, eq(notificationChannel.id, delivery.channelId))
