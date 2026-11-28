@@ -27,15 +27,19 @@ export const healthPaths: ZodOpenApiPathsObject = {
   },
 };
 
-async function ping(db: Db): Promise<boolean> {
+export async function pingDatabase(db: Db): Promise<number | null> {
   let timer: NodeJS.Timeout | undefined;
-  const timeout = new Promise<false>((resolve) => {
-    timer = setTimeout(() => resolve(false), PING_TIMEOUT_MS);
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), PING_TIMEOUT_MS);
   });
+  const start = performance.now();
   try {
-    return await Promise.race([db.execute(sql`select 1`).then(() => true), timeout]);
+    return await Promise.race([
+      db.execute(sql`select 1`).then(() => performance.now() - start),
+      timeout,
+    ]);
   } catch {
-    return false;
+    return null;
   } finally {
     clearTimeout(timer);
   }
@@ -44,7 +48,7 @@ async function ping(db: Db): Promise<boolean> {
 export function healthRouter(db: Db): Router {
   const router = Router();
   router.get('/health', async (_req, res) => {
-    if (await ping(db)) res.json({ status: 'ok' });
+    if ((await pingDatabase(db)) !== null) res.json({ status: 'ok' });
     else res.status(503).json({ status: 'unavailable' });
   });
   return router;

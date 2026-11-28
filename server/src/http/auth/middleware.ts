@@ -56,3 +56,8 @@ export const requireVerified: RequestHandler = (_req, res, next) => {
   }
   next();
 };
+
+export const requireAdmin: RequestHandler = (_req, res, next) => {
+  if (!getAuth(res).user.isAdmin) throw new HttpError(403, 'forbidden', 'Admin only');
+  next();
+};

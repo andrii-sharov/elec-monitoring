@@ -6,3 +6,4 @@ export * from './channels.ts';
 export * from './deliveries.ts';
 export * from './sharing.ts';
 export * from './stats.ts';
+export * from './admin.ts';

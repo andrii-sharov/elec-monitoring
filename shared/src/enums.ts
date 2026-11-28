@@ -53,3 +53,12 @@ export type StatsPeriod = (typeof statsPeriods)[number];
 
 export const statsBuckets = ['HOUR', 'DAY', 'MONTH'] as const;
 export type StatsBucketKind = (typeof statsBuckets)[number];
+
+export const updateStatuses = [
+  'QUEUED',
+  'INSTALLING',
+  'FINISHED',
+  'TIMED_OUT',
+  'CANCELLED',
+] as const;
+export type UpdateStatus = (typeof updateStatuses)[number];

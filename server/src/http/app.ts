@@ -13,6 +13,7 @@ import type { NotificationQueue } from '../notifications/queue.ts';
 import type { TelegramClient } from '../notifications/telegram.ts';
 import type { RateLimiter } from '../rateLimit/limiter.ts';
 import type { WebhookSender } from '../webhooks/sender.ts';
+import { adminRouter } from './admin/admin.ts';
 import { corsMiddleware } from './cors.ts';
 import { errorHandler, notFound } from './errors.ts';
 import { healthPaths, healthRouter } from './health.ts';
@@ -113,6 +114,7 @@ export function createApp(deps: AppDeps, extraRoutes?: (app: Express) => void): 
   app.use(sharingRouter(deps));
   app.use(firmwareRouter(deps));
   app.use(telegramWebhookRouter(deps));
+  app.use('/api/admin', adminRouter(deps));
   extraRoutes?.(app);
   app.use(notFound);
   app.use(errorHandler(deps.logger, deps.apiErrors));

@@ -14,9 +14,8 @@ import { createWebhookSender } from './webhooks/sender.ts';
 import { dailyRunner, runCleanup } from './worker/cleanup.ts';
 import { beat } from './worker/heartbeat.ts';
 import { defaultSleep, runLoop } from './worker/loop.ts';
+import { DELIVERY_WORKER, MONITOR_WORKER } from './worker/names.ts';
 
-const MONITOR_NAME = 'main';
-const DELIVERY_NAME = 'delivery';
 const OFFLINE_CHECK_INTERVAL_MS = 2_000;
 const HOUSEKEEPING_INTERVAL_MS = 10_000;
 const TELEGRAM_RATE_PER_S = 30;
@@ -60,7 +59,7 @@ await Promise.all([
   runLoop({
     intervalMs: HOUSEKEEPING_INTERVAL_MS,
     tick: async () => {
-      await step('heartbeat', () => beat(db, systemClock, MONITOR_NAME, instanceId));
+      await step('heartbeat', () => beat(db, systemClock, MONITOR_WORKER, instanceId));
       await step('rate limit cleanup', () => cleanupRateLimits(db, systemClock));
       await step('daily cleanup', dailyCleanup);
     },
@@ -83,7 +82,7 @@ await Promise.all([
       sleep: (ms) => defaultSleep(ms, controller.signal),
     }),
     signal: controller.signal,
-    beat: () => beat(db, systemClock, DELIVERY_NAME, instanceId),
+    beat: () => beat(db, systemClock, DELIVERY_WORKER, instanceId),
   }),
 ]);
 await close();

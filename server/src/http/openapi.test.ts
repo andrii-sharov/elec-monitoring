@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { describe, expect, test } from 'vitest';
 import { testApp } from '../../test/app.ts';
+import { apiDocument } from './app.ts';
 
 async function document() {
   return (await request(testApp()).get('/api/v1/openapi.json')).body;
@@ -13,6 +14,11 @@ describe('API docs', () => {
     expect(res.body.openapi).toMatch(/^3\.1/);
     expect(res.body.info.title).toBe('Electricity Monitor API');
     expect(res.body.components.schemas.Error).toBeDefined();
+  });
+
+  test('has no admin paths', () => {
+    const admin = Object.keys(apiDocument().paths ?? {}).filter((p) => p.startsWith('/api/admin'));
+    expect(admin).toEqual([]);
   });
 
   test('documents /health with 200 and 503', async () => {

@@ -13,14 +13,14 @@ marker once a proposal is accepted.
 
 ### Hosts and prefixes
 
-| Prefix                        | Callers                   | Auth                               |
-| ----------------------------- | ------------------------- | ---------------------------------- |
-| `/api/v1/device/*`            | ESP devices (v2 firmware) | Device token (claim: pairing code) |
-| `/api/auth/*`                 | Client app                | Credentials, refresh cookie        |
-| `/api/v1/*` (other paths)     | Client app                | Access JWT                         |
-| `/api/admin/*` **(proposed)** | Client app, admin pages   | Access JWT + platform admin role   |
-| `/telegram/webhook/:secret`   | Telegram                  | Secret in path                     |
-| `/health`                     | Render, CI smoke tests    | None                               |
+| Prefix                      | Callers                   | Auth                               |
+| --------------------------- | ------------------------- | ---------------------------------- |
+| `/api/v1/device/*`          | ESP devices (v2 firmware) | Device token (claim: pairing code) |
+| `/api/auth/*`               | Client app                | Credentials, refresh cookie        |
+| `/api/v1/*` (other paths)   | Client app                | Access JWT                         |
+| `/api/admin/*`              | Client app, admin pages   | Access JWT + platform admin role   |
+| `/telegram/webhook/:secret` | Telegram                  | Secret in path                     |
+| `/health`                   | Render, CI smoke tests    | None                               |
 
 All hosted at `https://api.<domain>`. JSON bodies, UTF-8.
 
@@ -992,18 +992,72 @@ password answers `403 invalid_credentials`; a Google-only account whose
 session is older than 5 min answers `403 reauth_required`. Deletes owned devices,
 outages, channels, tokens and memberships.
 
-## 5. Admin API (proposed)
+## 5. Admin API
 
-JWT with the platform admin role. Not in the public OpenAPI document.
-Read-only.
+Read-only (`GET` only) endpoints for the admin pages of the client app.
+They need the access JWT of an account with `is_admin`. The flag is read
+from the database on every request, so a revoke takes effect at once.
+
+- No or invalid token: `401 unauthorized`.
+- Signed in without `is_admin`: `403 forbidden` ("Admin only"), even for
+  the owner of the device asked for.
+
+Admin endpoints are **not** in the OpenAPI document or Swagger UI. Their
+response schemas live in `shared/src/api/admin.ts`. Responses never
+include password or token hashes, pairing codes, webhook URLs or secrets,
+or Telegram chat IDs. Owner email and phone are allowed.
 
 | Method | Path                         | Purpose                                                                       |
 | ------ | ---------------------------- | ----------------------------------------------------------------------------- |
-| GET    | `/api/admin/health`          | API instances, DB, worker heartbeat, recent API error rate                    |
+| GET    | `/api/admin/health`          | API instance, DB latency, worker heartbeats, recent API error counts          |
 | GET    | `/api/admin/devices/summary` | Device counts by state and firmware version                                   |
 | GET    | `/api/admin/devices`         | Search by name, ID, owner email; filter by state, firmware; cursor pagination |
 | GET    | `/api/admin/devices/:id`     | Last check-in, firmware, last update result, recent outages                   |
 | GET    | `/api/admin/notifications`   | Queue depth by channel type, recent delivery failures                         |
+
+`GET /api/admin/health`:
+
+```json
+{
+  "status": "OK",
+  "instance": {
+    "id": "ip-10-0-0-5:4123",
+    "started_at": "2026-11-27T12:00:00.000Z",
+    "uptime_s": 86400
+  },
+  "database": { "latency_ms": 3 },
+  "workers": [
+    {
+      "worker": "main",
+      "instance_id": "ip-10-0-0-6:88",
+      "beat_at": "2026-11-28T11:59:58.000Z",
+      "age_s": 2,
+      "status": "OK"
+    },
+    {
+      "worker": "delivery",
+      "instance_id": null,
+      "beat_at": null,
+      "age_s": null,
+      "status": "MISSING"
+    }
+  ],
+  "errors": { "last_hour": 0, "last_24h": 4, "last_error_at": "2026-11-28T03:12:00.000Z" }
+}
+```
+
+- `instance` is the API process that answered: `${hostname}:${pid}`,
+  its start time and uptime.
+- `database.latency_ms` is the round trip of `select 1`, in whole ms. If
+  the database doesn't answer in 3 s the endpoint answers `503`.
+- `workers` always lists `main` and `delivery`. A heartbeat at most 30 s
+  old is `OK`, an older one is `STALE`, and a missing row is `MISSING`
+  (`instance_id`, `beat_at` and `age_s` are `null`).
+- `status` is `OK` when every worker is `OK`, otherwise `DEGRADED`.
+- `errors` sums the `500` responses of all API instances
+  (`api_error_minute`) over the last hour and the last 24 h.
+  `last_error_at` is the newest minute with an error in the last 24 h,
+  or `null`.
 
 ## 6. Telegram webhook
 
