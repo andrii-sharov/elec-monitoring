@@ -1,4 +1,4 @@
-import type { UpdateOutcome } from '@elec/shared';
+import type { ResetReason, UpdateOutcome } from '@elec/shared';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { createUser } from '../../test/auth.ts';
@@ -97,7 +97,15 @@ const result = (
   outcome: UpdateOutcome = 'SUCCEEDED',
   bootId = NEW_BOOT,
   runningVersion = outcome === 'SUCCEEDED' ? '2.2.0' : '2.1.0',
-) => recordUpdateResult(deps(), { deviceId, attemptId, outcome, runningVersion, bootId });
+  resetReason: ResetReason = 'SOFTWARE',
+) =>
+  recordUpdateResult(deps(), { deviceId, attemptId, outcome, runningVersion, bootId, resetReason });
+
+const bootsOf = (bootId: string) =>
+  t.db
+    .select()
+    .from(deviceBoot)
+    .where(and(eq(deviceBoot.deviceId, deviceId), eq(deviceBoot.bootId, bootId)));
 
 const readDevice = async () =>
   (await t.db.select().from(device).where(eq(device.id, deviceId)))[0]!;
@@ -200,11 +208,36 @@ describe('INSTALLING with the window open', () => {
     const id = await installing();
     await result(id);
     expect(await readDevice()).toMatchObject({ bootId: NEW_BOOT, seq: null, fwVersion: '2.2.0' });
-    const boots = await t.db
-      .select()
-      .from(deviceBoot)
-      .where(and(eq(deviceBoot.deviceId, deviceId), eq(deviceBoot.bootId, NEW_BOOT)));
-    expect(boots).toMatchObject([{ resetReason: 'SOFTWARE', firstSeenAt: T }]);
+    expect(await bootsOf(NEW_BOOT)).toMatchObject([{ resetReason: 'SOFTWARE', firstSeenAt: T }]);
+  });
+
+  test('a FAILED result from a power-on boot keeps the old boot baseline', async () => {
+    const id = await installing();
+    await result(id, 'FAILED', NEW_BOOT, '2.1.0', 'POWER_ON');
+    expect(await readDevice()).toMatchObject({
+      state: 'ONLINE',
+      stateSince: T,
+      bootId: OLD_BOOT,
+      seq: 7,
+      fwVersion: '2.1.0',
+    });
+    expect(await bootsOf(NEW_BOOT)).toEqual([]);
+    expect((await readAttempt(id)).outcome).toBe('FAILED');
+  });
+
+  test('a ROLLED_BACK result from a brownout boot sets the running version only', async () => {
+    await setDevice({ fwVersion: '2.0.9' });
+    const id = await installing();
+    await result(id, 'ROLLED_BACK', NEW_BOOT, '2.1.0', 'BROWNOUT');
+    expect(await readDevice()).toMatchObject({ bootId: OLD_BOOT, seq: 7, fwVersion: '2.1.0' });
+    expect(await bootsOf(NEW_BOOT)).toEqual([]);
+  });
+
+  test('a result from a watchdog boot baselines with its reason', async () => {
+    const id = await installing();
+    await result(id, 'FAILED', NEW_BOOT, '2.1.0', 'WATCHDOG');
+    expect(await readDevice()).toMatchObject({ bootId: NEW_BOOT, seq: null });
+    expect(await bootsOf(NEW_BOOT)).toMatchObject([{ resetReason: 'WATCHDOG' }]);
   });
 
   test('a FAILED result with the same boot keeps seq', async () => {
@@ -256,6 +289,13 @@ describe('INSTALLING with the window passed', () => {
       lastSeenAt: LAST_SEEN,
       bootId: NEW_BOOT,
     });
+  });
+
+  test('a late result from a power-on boot still baselines with its reason', async () => {
+    const id = await installing(at(-300));
+    await result(id, 'FAILED', NEW_BOOT, '2.1.0', 'POWER_ON');
+    expect(await readDevice()).toMatchObject({ state: 'ONLINE', bootId: NEW_BOOT, seq: null });
+    expect(await bootsOf(NEW_BOOT)).toMatchObject([{ resetReason: 'POWER_ON' }]);
   });
 });
 

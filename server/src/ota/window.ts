@@ -1,4 +1,4 @@
-import type { UpdateOutcome } from '@elec/shared';
+import type { ResetReason, UpdateOutcome } from '@elec/shared';
 import { and, asc, eq, isNull, lte } from 'drizzle-orm';
 import type { Tx } from '../db/client.ts';
 import {
@@ -15,7 +15,7 @@ import { HttpError } from '../http/errors.ts';
 import { MAX_BATCHES_PER_CALL, OFFLINE_BATCH, type MonitorDeps } from '../monitoring/offline.ts';
 import { closeOutage } from '../monitoring/outages.ts';
 import { closeEventFor, type UpdateWindow } from '../monitoring/plan.ts';
-import { offlineDeadline } from '../monitoring/rules.ts';
+import { isPowerReset, offlineDeadline } from '../monitoring/rules.ts';
 
 export const OTA_WINDOW_S = 600;
 
@@ -29,6 +29,7 @@ type ResultInput = {
   outcome: UpdateOutcome;
   runningVersion: string;
   bootId: string;
+  resetReason: ResetReason;
 };
 
 type Locked = {
@@ -115,14 +116,20 @@ export async function recordUpdateResult(deps: Deps, input: ResultInput): Promis
       resultBootId: input.bootId,
       finishedAt: now,
     };
-    const restore = { bootId: input.bootId, runningVersion: input.runningVersion, now };
+    const restore = {
+      bootId: input.bootId,
+      runningVersion: input.runningVersion,
+      resetReason: input.resetReason,
+      now,
+    };
 
     if (attempt.status === 'INSTALLING' && windowOpen(attempt, now)) {
       await tx
         .update(firmwareUpdateAttempt)
         .set({ status: 'FINISHED', ...outcome })
         .where(eq(firmwareUpdateAttempt.id, attempt.id));
-      await restoreAfterUpdate(tx, current, restore);
+      const powerCut = current.bootId !== input.bootId && isPowerReset(input.resetReason);
+      await restoreAfterUpdate(tx, current, { ...restore, baseline: !powerCut });
       return;
     }
     if (attempt.status === 'INSTALLING') {
@@ -136,7 +143,7 @@ export async function recordUpdateResult(deps: Deps, input: ResultInput): Promis
     if (open?.otaAttemptId !== attempt.id) return;
     const event = closeEventFor(open, now, current.shortOutageThresholdS, 'UNKNOWN');
     await closeOutage(deps.notifications, tx, current.id, open, event, now);
-    await restoreAfterUpdate(tx, current, restore);
+    await restoreAfterUpdate(tx, current, { ...restore, baseline: true });
   });
 }
 
@@ -249,13 +256,25 @@ export async function expireUpdateWindows(deps: MonitorDeps): Promise<number> {
 export async function restoreAfterUpdate(
   tx: Tx,
   current: DeviceRow,
-  { bootId, runningVersion, now }: { bootId: string; runningVersion: string; now: Date },
+  {
+    bootId,
+    runningVersion,
+    resetReason,
+    baseline,
+    now,
+  }: {
+    bootId: string;
+    runningVersion: string;
+    resetReason: ResetReason;
+    baseline: boolean;
+    now: Date;
+  },
 ): Promise<void> {
   const newBoot = current.bootId !== bootId;
-  if (newBoot) {
+  if (newBoot && baseline) {
     await tx
       .insert(deviceBoot)
-      .values({ deviceId: current.id, bootId, resetReason: 'SOFTWARE', firstSeenAt: now })
+      .values({ deviceId: current.id, bootId, resetReason, firstSeenAt: now })
       .onConflictDoNothing();
   }
   await tx
@@ -264,7 +283,8 @@ export async function restoreAfterUpdate(
       state: 'ONLINE',
       stateSince: now,
       offlineAt: offlineDeadline(now, current),
-      ...(newBoot && { bootId, seq: null, fwVersion: runningVersion }),
+      ...(newBoot && baseline && { bootId, seq: null }),
+      ...(newBoot && { fwVersion: runningVersion }),
     })
     .where(eq(device.id, current.id));
 }

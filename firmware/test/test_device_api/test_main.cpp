@@ -103,8 +103,11 @@ void test_builders() {
   TEST_ASSERT_EQUAL_STRING(R"({"version":"2.1.0","boot_id":"b1"})",
                            buildStartJson("2.1.0", "b1").c_str());
   TEST_ASSERT_EQUAL_STRING(
-      R"({"outcome":"ROLLED_BACK","running_version":"2.1.0","boot_id":"b1"})",
-      buildResultJson(UpdateOutcome::RolledBack, "2.1.0", "b1").c_str());
+      R"({"outcome":"ROLLED_BACK","running_version":"2.1.0","boot_id":"b1","reset_reason":"POWER_ON"})",
+      buildResultJson(UpdateOutcome::RolledBack, "2.1.0", "b1", ResetReason::PowerOn).c_str());
+  TEST_ASSERT_EQUAL_STRING(
+      R"({"outcome":"SUCCEEDED","running_version":"2.2.0","boot_id":"b2","reset_reason":"SOFTWARE"})",
+      buildResultJson(UpdateOutcome::Succeeded, "2.2.0", "b2", ResetReason::Software).c_str());
   TEST_ASSERT_EQUAL_STRING("SUCCEEDED", outcomeName(UpdateOutcome::Succeeded));
   TEST_ASSERT_EQUAL_STRING("FAILED", outcomeName(UpdateOutcome::Failed));
 }

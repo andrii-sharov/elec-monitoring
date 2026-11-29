@@ -111,11 +111,12 @@ std::string buildStartJson(const std::string& version, const std::string& bootId
 }
 
 std::string buildResultJson(UpdateOutcome outcome, const std::string& runningVersion,
-                            const std::string& bootId) {
+                            const std::string& bootId, ResetReason resetReason) {
   JsonDocument doc;
   doc["outcome"] = outcomeName(outcome);
   doc["running_version"] = runningVersion;
   doc["boot_id"] = bootId;
+  doc["reset_reason"] = resetReasonName(resetReason);
   return serialize(doc);
 }
 

@@ -116,11 +116,18 @@ checks · [API.md](../API.md) §2 Device API, §4 Devices and Firmware ·
     `X-Settings-Version: <settings_version>`, plus
     `X-Firmware-Update: pending` when a `QUEUED` attempt exists. CORS does
     not need them (devices only).
-16. **Result baseline:** when a result's `boot_id` differs from
+16. **Result baseline:** the result body carries `reset_reason` (the
+    reporting boot's reason; missing means `SOFTWARE`, unknown values are
+    caught as `UNKNOWN`). When a result's `boot_id` differs from
     `device.boot_id`, the handler sets `boot_id = result boot_id`,
     `seq = null`, `fw_version = running_version`, and inserts
-    `device_boot (reset_reason 'SOFTWARE')` with `on conflict do nothing`.
-    The following `BOOT` (seq 1) is then a known boot: no power blip.
+    `device_boot (reset_reason = reported reason)` with `on conflict do
+    nothing`. The following `BOOT` (seq 1) is then a known boot: no power
+    blip. Exception: inside the window, a new boot with `POWER_ON` or
+    `BROWNOUT` (`isPowerReset`) keeps `boot_id`, `seq` and `device_boot`
+    unchanged and only sets `fw_version`, so the following `BOOT` records
+    the power blip. A late result (`TIMED_OUT`) always baselines, because
+    the deadline outage already records the downtime.
 17. **Check-in while `UPDATING`:** with an open window the state stays and
     the live fields update. With an expired window the check-in first runs
     `expireAttempt` and then recovers like `OFFLINE` (cause `UNKNOWN`, one

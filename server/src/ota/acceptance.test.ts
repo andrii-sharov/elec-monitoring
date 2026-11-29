@@ -77,13 +77,13 @@ async function checkIn(body: Record<string, unknown>) {
 const firstPing = () =>
   checkIn({ type: 'PING', boot_id: OLD_BOOT, seq: 1, uptime_s: 30, fw: '2.1.0' });
 
-const bootAfterUpdate = (fw = '2.2.0') =>
+const bootAfterUpdate = (fw = '2.2.0', resetReason = 'SOFTWARE') =>
   checkIn({
     type: 'BOOT',
     boot_id: NEW_BOOT,
     seq: 1,
     uptime_s: 5,
-    reset_reason: 'SOFTWARE',
+    reset_reason: resetReason,
     fw,
   });
 
@@ -117,10 +117,11 @@ const result = async (
   attemptId: string,
   outcome: UpdateOutcome = 'SUCCEEDED',
   runningVersion = '2.2.0',
+  extra: Record<string, unknown> = {},
 ) => {
   const res = await asDevice(
     request(app()).post(`/api/v1/device/updates/${attemptId}/result`),
-  ).send({ outcome, running_version: runningVersion, boot_id: NEW_BOOT });
+  ).send({ outcome, running_version: runningVersion, boot_id: NEW_BOOT, ...extra });
   expect(res.status).toBe(204);
 };
 
@@ -268,4 +269,39 @@ test('7. a duplicate ping past the deadline changes nothing, and the worker expi
   expect(await expireUpdateWindows(monitorDeps())).toBe(1);
   expect(await readAttempt(id)).toMatchObject({ status: 'TIMED_OUT' });
   expect(await readDevice()).toMatchObject({ state: 'OFFLINE', stateSince: DEADLINE });
+});
+
+describe('8. a power cut during the update', () => {
+  test('a POWER_ON result and BOOT record exactly one power blip', async () => {
+    const id = await installAndStart();
+    clock.advance(120_000);
+    await result(id, 'FAILED', '2.1.0', { reset_reason: 'POWER_ON' });
+    expect(await readDevice()).toMatchObject({
+      state: 'ONLINE',
+      bootId: OLD_BOOT,
+      fwVersion: '2.1.0',
+    });
+    clock.advance(5_000);
+    await bootAfterUpdate('2.1.0', 'POWER_ON');
+    const recorded = await outages();
+    expect(recorded).toMatchObject([{ type: 'POWER_BLIP' }]);
+    expect(await readDevice()).toMatchObject({ state: 'ONLINE', bootId: NEW_BOOT, seq: 1 });
+    expect(await readAttempt(id)).toMatchObject({ status: 'FINISHED', outcome: 'FAILED' });
+  });
+
+  test('a SOFTWARE result and BOOT record no power blip', async () => {
+    const id = await installAndStart();
+    clock.advance(120_000);
+    await result(id, 'FAILED', '2.1.0', { reset_reason: 'SOFTWARE' });
+    clock.advance(5_000);
+    await bootAfterUpdate('2.1.0', 'POWER_ON');
+    expect(await outages()).toEqual([]);
+  });
+
+  test('an unknown reset reason is accepted as UNKNOWN and baselines', async () => {
+    const id = await installAndStart();
+    clock.advance(120_000);
+    await result(id, 'FAILED', '2.1.0', { reset_reason: 'SOLAR_FLARE' });
+    expect(await readDevice()).toMatchObject({ bootId: NEW_BOOT, seq: null });
+  });
 });

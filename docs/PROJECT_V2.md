@@ -386,8 +386,14 @@ firmware releases.
    deadline closes the maintenance window and returns the device to
    `ONLINE`, with a fresh offline timeout for the next monitoring signal.
    The device then sends its normal `BOOT` after reboot or a `PING` if it
-   never rebooted. The reported OTA boot establishes the new boot baseline
-   so the reboot does not register as a power blip.
+   never rebooted. The result carries the reset reason of the reporting
+   boot. A planned reboot (`SOFTWARE`, or any reason other than a power
+   reset) establishes the new boot baseline, so the reboot does not
+   register as a power blip. A new boot after `POWER_ON` or `BROWNOUT`
+   (power cut during the download or the self-check) keeps the old
+   baseline, so the following `BOOT` records the power blip. A late
+   result always sets the baseline, because the deadline outage already
+   records the downtime.
 5. If no result arrives by the deadline, the device goes `OFFLINE`, the
    user receives an update-specific notification, and unplanned downtime
    starts at the deadline. The worker expires the window before it queues

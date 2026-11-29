@@ -1,4 +1,4 @@
-import { updateOutcomes } from '@elec/shared';
+import { resetReasons, updateOutcomes } from '@elec/shared';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
@@ -40,6 +40,11 @@ const resultBodySchema = z.object({
   outcome: z.enum(updateOutcomes),
   running_version: fwSchema,
   boot_id: z.uuid(),
+  reset_reason: z
+    .enum(resetReasons)
+    .catch('UNKNOWN')
+    .default('SOFTWARE')
+    .meta({ description: 'Reset reason of the boot that sends the result' }),
 });
 
 const binary = { 'application/octet-stream': { schema: z.string().meta({ format: 'binary' }) } };
@@ -180,6 +185,7 @@ export function updatesRouter(deps: AppDeps): Router {
       outcome: body.outcome,
       runningVersion: body.running_version,
       bootId: body.boot_id,
+      resetReason: body.reset_reason,
     });
     res.status(204).end();
   });

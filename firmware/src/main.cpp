@@ -225,7 +225,8 @@ void rollBack() {
 void reportOta() {
   esp_task_wdt_reset();
   api::RawResponse response = api::postUpdateResult(
-      otaRecord.attemptId, buildResultJson(otaRecord.outcome, FW_VERSION, session->bootId()),
+      otaRecord.attemptId,
+      buildResultJson(otaRecord.outcome, FW_VERSION, session->bootId(), session->reason()),
       config.token);
   esp_task_wdt_reset();
   Serial.printf("update result %s -> %d\n", outcomeName(otaRecord.outcome), response.status);

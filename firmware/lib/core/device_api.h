@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "reset_reason.h"
 #include "settings.h"
 
 enum class UpdateOutcome : uint8_t { Succeeded = 1, Failed = 2, RolledBack = 3 };
@@ -27,5 +28,5 @@ bool hexDecode(const char* hex, uint8_t* out, size_t len);
 std::string buildAppliedJson(uint32_t version);
 std::string buildStartJson(const std::string& version, const std::string& bootId);
 std::string buildResultJson(UpdateOutcome outcome, const std::string& runningVersion,
-                            const std::string& bootId);
+                            const std::string& bootId, ResetReason resetReason);
 const char* outcomeName(UpdateOutcome outcome);

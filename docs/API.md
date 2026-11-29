@@ -328,18 +328,27 @@ In the `pending` payload, `sha256` and `signature` are lowercase hex and
 {
   "outcome": "SUCCEEDED",
   "running_version": "2.1.0",
-  "boot_id": "…"
+  "boot_id": "…",
+  "reset_reason": "SOFTWARE"
 }
 ```
 
-`outcome`: `SUCCEEDED` | `FAILED` | `ROLLED_BACK`. `204`.
+`outcome`: `SUCCEEDED` | `FAILED` | `ROLLED_BACK`. `reset_reason` is the
+reset reason of the boot that sends the result, with the same values as
+the ping. It is optional: missing means `SOFTWARE`, an unknown value is
+stored as `UNKNOWN`. `204`.
 
 - Before the deadline: close the window, device → `ONLINE`, fresh
-  offline timeout. The reported `boot_id` becomes the new baseline
-  (`seq` cleared, `fw` = `running_version`, a `SOFTWARE` boot recorded),
-  so the next `BOOT` is not a power blip.
+  offline timeout. A new `boot_id` becomes the baseline (`seq` cleared,
+  `fw` = `running_version`, a boot recorded with `reset_reason`), so the
+  next `BOOT` is not a power blip. When `reset_reason` is `POWER_ON` or
+  `BROWNOUT` the power was cut during the update: the baseline stays
+  (`boot_id`, `seq`, no boot recorded) and only `fw` is set, so the next
+  `BOOT` records the power blip.
 - After the deadline: record the outcome and close the outage opened at
-  the deadline (cause `UNKNOWN`). The recorded downtime stays.
+  the deadline (cause `UNKNOWN`). The recorded downtime stays. A new
+  `boot_id` always becomes the baseline (with `reset_reason` recorded),
+  because the outage already covers the downtime.
 - Idempotent: repeats return `204` without a second state change or
   notification. A result for an old attempt does not change a newer one.
 - Does not advance `last_seen_at`. Same limit as `pending`.
