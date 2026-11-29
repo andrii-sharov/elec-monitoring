@@ -3,7 +3,7 @@ import type { Clock } from '../clock.ts';
 import type { Db, Executor } from '../db/client.ts';
 import { device, firmwareRelease, firmwareUpdateAttempt } from '../db/schema/index.ts';
 import type { AttemptRow } from '../devices/queries.ts';
-import { findCompatible, type FirmwareReleaseRow } from '../firmware/releases.ts';
+import { findCompatible, parseFwVersion, type FirmwareReleaseRow } from '../firmware/releases.ts';
 import { isUniqueViolation } from './install.ts';
 
 export type PendingUpdate = { attempt: AttemptRow; release: FirmwareReleaseRow };
@@ -47,12 +47,23 @@ async function hasActive(db: Executor, deviceId: string): Promise<boolean> {
   return row !== undefined;
 }
 
+function isStaleQueued({ attempt, release }: PendingUpdate, fwVersion: string | null): boolean {
+  const current = parseFwVersion(fwVersion);
+  return attempt.status === 'QUEUED' && current !== null && release.versionCode <= current;
+}
+
 async function offerOrCreate(db: Db, deviceId: string, now: Date): Promise<PendingUpdate | null> {
   return db.transaction(async (tx) => {
     const [row] = await tx.select().from(device).where(eq(device.id, deviceId)).for('update');
     if (!row) return null;
     const active = await findActive(tx, deviceId, now);
-    if (active) return active;
+    if (active && !isStaleQueued(active, row.fwVersion)) return active;
+    if (active) {
+      await tx
+        .update(firmwareUpdateAttempt)
+        .set({ status: 'CANCELLED' })
+        .where(eq(firmwareUpdateAttempt.id, active.attempt.id));
+    }
     if (!row.autoUpdate || (await hasActive(tx, deviceId))) return null;
 
     const tried = await tx

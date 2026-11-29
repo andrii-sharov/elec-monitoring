@@ -283,6 +283,10 @@ acknowledged and ignored. Same limits as `GET`.
 }
 ```
 
+A `QUEUED` attempt whose version is not above the device's `fw` (for
+example after a USB flash to a newer version) is cancelled instead of
+offered, so a stale install never downgrades the device.
+
 `204` when there is nothing to install. The device checks after boot or
 reconnect, then about once an hour with jitter.
 

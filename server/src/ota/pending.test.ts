@@ -165,3 +165,32 @@ test('losing the insert race returns the attempt that won', async () => {
   expect(result?.attempt.id).toBe(winnerId);
   expect(await attempts()).toHaveLength(1);
 });
+
+test('a queued attempt at or below the running version is cancelled', async () => {
+  await t.db.update(device).set({ fwVersion: '2.1.0' }).where(eq(device.id, deviceId));
+  const stale = await attempt('2.1.0', {});
+  expect(await pending()).toBeNull();
+  expect(await attempts()).toMatchObject([{ id: stale.id, status: 'CANCELLED' }]);
+});
+
+test('after cancelling a stale queued attempt, auto update offers a newer release', async () => {
+  await release('2.2.0');
+  await setAuto(true);
+  await t.db.update(device).set({ fwVersion: '2.1.0' }).where(eq(device.id, deviceId));
+  const stale = await attempt('2.1.0', {});
+  const result = await pending();
+  expect(result?.release.version).toBe('2.2.0');
+  expect(result?.attempt.requestedBy).toBeNull();
+  expect((await attempts()).find((a) => a.id === stale.id)?.status).toBe('CANCELLED');
+});
+
+test('an installing attempt at the running version is still returned', async () => {
+  await t.db.update(device).set({ fwVersion: '2.1.0' }).where(eq(device.id, deviceId));
+  const running = await attempt('2.1.0', {
+    status: 'INSTALLING',
+    startedAt: clock.now(),
+    windowEndsAt: new Date(clock.now().getTime() + 600_000),
+  });
+  expect((await pending())?.attempt.id).toBe(running.id);
+  expect((await attempts())[0]!.status).toBe('INSTALLING');
+});

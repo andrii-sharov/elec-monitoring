@@ -95,7 +95,9 @@ checks · [API.md](../API.md) §2 Device API, §4 Devices and Firmware ·
     with `auto_update` on, it creates a `QUEUED` attempt with
     `requested_by = null` for the newest compatible release. The release is
     skipped when this device already has an attempt for it in `FINISHED`,
-    `TIMED_OUT` or `CANCELLED`.
+    `TIMED_OUT` or `CANCELLED`. A `QUEUED` attempt whose release is not
+    above the device's firmware (for example after a USB flash to a newer
+    version) is set to `CANCELLED` first, so it never installs a downgrade.
 11. **Pending payload:** `sha256` and `signature` are lowercase hex.
     `url` is `${urls.api}/api/v1/device/firmware/<version>`.
 12. **Download:** `GET /api/v1/device/firmware/:version` needs the device
