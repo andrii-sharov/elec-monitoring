@@ -15,6 +15,7 @@
 #include "api.h"
 #include "clock.h"
 #include "led.h"
+#include "net.h"
 
 extern const char otaKeyPem[] asm("_binary_keys_ota_signing_pub_pem_start");
 
@@ -40,9 +41,13 @@ struct Download {
 
 uint32_t kb(uint32_t bytes) { return bytes / 1024; }
 
+void showUpdating(uint64_t nowMs) {
+  led::show(ledPatternFor({false, net::wifiUp(), false, true}), nowMs);
+}
+
 void tick() {
   esp_task_wdt_reset();
-  led::show(LedPattern::Updating, devclock::nowMs());
+  showUpdating(devclock::nowMs());
 }
 
 size_t fill(NetworkClient& stream, uint8_t* buffer, size_t want, uint64_t deadlineMs) {
@@ -50,7 +55,7 @@ size_t fill(NetworkClient& stream, uint8_t* buffer, size_t want, uint64_t deadli
   uint64_t lastDataMs = devclock::nowMs();
   while (got < want) {
     uint64_t nowMs = devclock::nowMs();
-    led::show(LedPattern::Updating, nowMs);
+    showUpdating(nowMs);
     int available = stream.available();
     if (available > 0) {
       int read = stream.read(buffer + got, std::min<size_t>(available, want - got));

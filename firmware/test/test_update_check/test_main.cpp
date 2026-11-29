@@ -68,6 +68,28 @@ void test_trigger_makes_due_immediately() {
   TEST_ASSERT_TRUE(schedule.due(10 * kMinute));
 }
 
+void test_trigger_waits_for_failure_backoff() {
+  FixedRandom random(0xffffffff);
+  UpdateCheckSchedule schedule(random);
+  schedule.onContact(0);
+  schedule.onResult(false, 0);
+  schedule.onTrigger(5000);
+  TEST_ASSERT_FALSE(schedule.due(kMinute - 1));
+  TEST_ASSERT_TRUE(schedule.due(kMinute));
+  schedule.onTrigger(2 * kMinute);
+  TEST_ASSERT_TRUE(schedule.due(2 * kMinute));
+}
+
+void test_trigger_after_failure_then_success_is_immediate() {
+  FixedRandom random(0xffffffff);
+  UpdateCheckSchedule schedule(random);
+  schedule.onContact(0);
+  schedule.onResult(false, 0);
+  schedule.onResult(true, kMinute);
+  schedule.onTrigger(kMinute + 5000);
+  TEST_ASSERT_TRUE(schedule.due(kMinute + 5000));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_due_at_contact);
@@ -76,5 +98,7 @@ int main() {
   RUN_TEST(test_failure_backs_off_one_two_four_minutes);
   RUN_TEST(test_success_resets_failure_backoff);
   RUN_TEST(test_trigger_makes_due_immediately);
+  RUN_TEST(test_trigger_waits_for_failure_backoff);
+  RUN_TEST(test_trigger_after_failure_then_success_is_immediate);
   return UNITY_END();
 }

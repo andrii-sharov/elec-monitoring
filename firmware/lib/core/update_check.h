@@ -16,5 +16,6 @@ class UpdateCheckSchedule {
   Random& random_;
   Backoff backoff_;
   bool armed_ = false;
+  bool backingOff_ = false;
   uint64_t dueAtMs_ = 0;
 };

@@ -184,6 +184,12 @@ bool runCheckIn(uint64_t nowMs) {
 
 bool otaOutstanding() { return otaRecord.stage != OtaStage::None; }
 
+bool confirmImage(const char* step) {
+  esp_err_t err = esp_ota_mark_app_valid_cancel_rollback();
+  if (err != ESP_OK) Serial.printf("update %s confirm failed (%s)\n", step, esp_err_to_name(err));
+  return err == ESP_OK;
+}
+
 void resumeOta() {
   const esp_partition_t* running = esp_ota_get_running_partition();
   esp_ota_img_states_t state;
@@ -192,9 +198,7 @@ void resumeOta() {
                        state == ESP_OTA_IMG_PENDING_VERIFY;
   OtaRecord saved = store::loadOta();
   OtaResume resume = resumeAfterBoot(saved, FW_VERSION, pendingVerify);
-  if (pendingVerify && resume.action != OtaBootAction::SelfCheck) {
-    esp_ota_mark_app_valid_cancel_rollback();
-  }
+  if (pendingVerify && resume.action != OtaBootAction::SelfCheck) confirmImage("image");
   if (resume.action == OtaBootAction::None) return;
   otaRecord = resume.record;
   selfCheck = resume.action == OtaBootAction::SelfCheck;
@@ -212,7 +216,7 @@ void rollBack() {
   Serial.flush();
   esp_err_t err = esp_ota_mark_app_invalid_rollback_and_reboot();
   Serial.printf("update rollback failed (%s), keeping this image\n", esp_err_to_name(err));
-  esp_ota_mark_app_valid_cancel_rollback();
+  confirmImage("image");
   selfCheck = false;
   otaRecord.stage = OtaStage::Result;
   store::saveOta(otaRecord);
@@ -235,7 +239,10 @@ void reportOta() {
       rollBack();
       return;
     }
-    esp_ota_mark_app_valid_cancel_rollback();
+    if (!confirmImage("self-check")) {
+      reportAtMs = devclock::nowMs() + reportBackoff.nextDelayMs(std::nullopt);
+      return;
+    }
     Serial.println("update self-check ok, image confirmed");
   }
   finishOta();
@@ -253,10 +260,13 @@ void checkForUpdate() {
     updateCheck.onResult(response.status == 204, doneMs);
     return;
   }
-  updateCheck.onResult(true, doneMs);
   Serial.printf("update %s offered (attempt %s)\n", update->version.c_str(),
                 update->attemptId.c_str());
-  if (!otaOutstanding()) offered = std::move(update);
+  if (otaOutstanding()) {
+    updateCheck.onResult(true, doneMs);
+    return;
+  }
+  offered = std::move(update);
 }
 
 std::string windowEnds(const std::string& body) {
@@ -279,17 +289,16 @@ void installOffered() {
   if (started.status != 200 || !startConfirmed(started.body.c_str(), update.attemptId)) {
     Serial.printf("update start -> %d\n", started.status);
     store::clearOta();
-    if (startAckFor(started.status) == ReportAck::Retry) {
-      updateCheck.onResult(false, devclock::nowMs());
-    }
+    updateCheck.onResult(false, devclock::nowMs());
     return;
   }
+  updateCheck.onResult(true, devclock::nowMs());
   Serial.printf("update start -> 200, window until %s\n", windowEnds(started.body).c_str());
 
   record.stage = OtaStage::Installing;
   store::saveOta(record);
   wifiLog.setPlanned(true);
-  led::show(LedPattern::Updating, devclock::nowMs());
+  led::show(ledPatternFor({false, net::wifiUp(), false, true}), devclock::nowMs());
   InstallResult result = ota::install(update, config.token);
   if (result == InstallResult::Ok) {
     record.stage = OtaStage::Rebooting;

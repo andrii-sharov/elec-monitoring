@@ -64,10 +64,11 @@ the device token, the Wi-Fi password, the pairing code or the update signature.
 | `settings v3 applied (ping 10 s)`                                 | Server settings fetched, saved and confirmed. New ping interval is in use                         |
 | `settings fetch -> 500`                                           | Fetching new settings failed or was malformed. Retried on the next delivered check-in             |
 | `settings applied -> 500`                                         | Settings are in use, but the server did not get the confirmation                                  |
-| `update check -> 204`                                             | No firmware update waiting. Another status: the check failed, retried in 1 min up to 1 h          |
+| `update check -> 204`                                             | No update waiting. Other statuses: failed, retried in 1 min doubling to 1 h (pings can't skip it) |
 | `update 2.2.0 offered (attempt a1b2…)`                            | The server offers a firmware update                                                               |
 | `update start -> 200, window until 2026-11-21T16:52:00Z`          | Update window confirmed, the install starts. Pings pause until the result                         |
-| `update start -> 409`                                             | Start refused (cancelled, expired `410`) or failed (`5xx`, retried in 1 min). Nothing installed   |
+| `update start -> 409`                                             | Start refused (`409` cancelled, `410` expired). Nothing installed. Next check in 1 min, up to 1 h |
+| `update start -> 503`                                             | Start failed (`5xx`, `429`, network). Nothing installed. Next check in 1 min, doubling to 1 h     |
 | `update download 289/1156 KB`                                     | Download progress in KB, every 25 %                                                               |
 | `update download -> 404`                                          | The image could not be downloaded. `5xx` and network errors resume up to 3 times                  |
 | `update download stalled at 512 KB` / `resuming at 512 KB`        | No data for 15 s, the download continues from that point (`Range`)                                |
@@ -77,6 +78,8 @@ the device token, the Wi-Fi password, the pairing code or the update signature.
 | `update rebooting into 2.2.0`                                     | The new image is installed, restarting into it                                                    |
 | `update result ROLLED_BACK -> 204`                                | Update result sent. Retried with backoff (2 s up to 60 s) until the server answers                |
 | `update self-check ok, image confirmed`                           | The new firmware reached the server within 3 min of boot and keeps running                        |
+| `update self-check confirm failed (ESP_ERR_…)`                    | Image not marked good. Retried with the result; still rolls back 3 min after boot                 |
+| `update image confirm failed (ESP_ERR_…)`                         | Unconfirmed image could not be marked good. The next reset returns to the old firmware            |
 | `update self-check timed out, rolling back`                       | No `2xx` for the result within 3 min of boot. The previous firmware starts and reports it         |
 | `update self-check rejected, rolling back`                        | The server refused the result (`4xx`). The previous firmware starts and reports it                |
 | `update rollback failed (…), keeping this image`                  | No previous firmware to return to. The new image stays and reports `SUCCEEDED`                    |
