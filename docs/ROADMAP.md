@@ -417,31 +417,32 @@ P §5 `UPDATING` · A §2, §4 Firmware · D §5.
 
 Server:
 
-- [ ] `GET /device/settings`, `POST /device/settings/applied`,
+- [x] `GET /device/settings`, `POST /device/settings/applied`,
       `X-Settings-Version`; old and new interval allowed until applied
-- [ ] Releases: publish flow per Q9, `GET /firmware/releases`,
-      `firmware.available` on the device
-- [ ] Install queue (`POST` / `DELETE /devices/:id/firmware-update`),
+- [x] Releases: publish flow per Q9 (already built in M5),
+      ~~`GET /firmware/releases`~~ (dropped), `firmware.available` on the
+      device
+- [x] Install queue (`POST` / `DELETE /devices/:id/firmware-update`),
       `X-Firmware-Update: pending`, `GET /device/updates/pending` for
       manual and automatic OTA, firmware download with `Range`
-- [ ] `update_started` and `update_finished` per A §2; OTA boot becomes
+- [x] `update_started` and `update_finished` per A §2; OTA boot becomes
       the new baseline; `last_seen_at` never advanced
-- [ ] Worker deadline check: `UPDATING` → `OFFLINE`, outage with
+- [x] Worker deadline check: `UPDATING` → `OFFLINE`, outage with
       `ota_attempt_id` and cause `UNKNOWN`, update-specific notification
 
 Firmware:
 
-- [ ] Settings sync and report applied
-- [ ] Update check after boot or reconnect and hourly with jitter;
+- [x] Settings sync and report applied
+- [x] Update check after boot or reconnect and hourly with jitter;
       header trigger
-- [ ] OTA: persisted attempt, `update_started`, pause pings, streamed
+- [x] OTA: persisted attempt, `update_started`, pause pings, streamed
       download to the inactive slot, verify SHA-256 and signature,
       reboot, self-check then confirm or roll back, persisted result
       until acknowledged
 
 Client:
 
-- [ ] Firmware version, update available, Install, automatic updates,
+- [x] Firmware version, update available, Install, automatic updates,
       update status and result, pending and applied settings
 
 **Done when:** controlled-clock tests cover the P §5 OTA list: success,

@@ -885,9 +885,20 @@ Pages:
   short-outage threshold is entered in whole minutes (1–1440) and sent in
   seconds. The form sends only the fields that changed. It checks that the
   offline timeout is at least 2 × the ping interval before submitting and
-  shows the same `too_small` message as the server. `auto_update` stays
-  hidden until M11. While `settings_sync.pending` is true, the form shows
+  shows the same `too_small` message as the server. While `settings_sync.pending` is true, the form shows
   "Waiting for the device to apply" in the warning color.
+- The form has an automatic updates switch (`auto_update`). When it is
+  on, the device installs a newer release by itself, without an Install
+  click.
+- The firmware card shows for the owner only and appears only when there
+  is something to say. When a newer release exists, it shows the
+  available and current versions with **Install**. A queued install shows
+  "Queued" with **Cancel**. While the device installs, the card shows the
+  version and the time the maintenance window ends. After a successful
+  update it shows "Updated to X". After a failure, a rollback or a missed
+  deadline it shows the result with **Retry**, which queues the same
+  version again. The result and Retry stay for 24 h after the update
+  finishes.
 - Re-pair opens a dialog with a new pairing code and the steps: hold
   BOOT for 5 s to open the setup Wi-Fi, join `ElecMonitor-XXXX`, enter
   Wi-Fi and the code. Claiming the code replaces the old token. The dialog
