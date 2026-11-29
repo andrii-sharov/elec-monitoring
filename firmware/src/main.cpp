@@ -140,6 +140,7 @@ bool runCheckIns(uint64_t nowMs) {
         break;
       case net::EventKind::LinkLost:
         scheduler->onLinkLost(nowMs);
+        settingsWanted.reset();
         break;
     }
   }
@@ -211,7 +212,7 @@ void loop() {
 
   bool requested = runCheckIns(nowMs);
   if (setupMode) return;
-  if (!requested && settingsWanted && net::wifiUp()) syncSettings();
+  if (!requested && settingsWanted && net::linkReady()) syncSettings();
   led::show(ledPatternFor({false, net::wifiUp(), scheduler->lastFailed()}), nowMs);
   delay(kLoopDelayMs);
 }
