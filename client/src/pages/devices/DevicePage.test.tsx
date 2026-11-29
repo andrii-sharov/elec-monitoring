@@ -239,3 +239,19 @@ test('an offline device counts from its last check-in, like its open outage', as
   expect(within(card).getByText(/since 21 Nov 18:40/)).toBeInTheDocument();
   expect(within(card).getByText('2 h 2 min')).toBeInTheDocument();
 });
+
+test('pending settings detail names both versions', async () => {
+  server.use(
+    http.get(`${base}/api/v1/devices/${id}`, () =>
+      HttpResponse.json(
+        deviceFixture({
+          settings_sync: { desired_version: 5, applied_version: 3, pending: true },
+        }),
+      ),
+    ),
+  );
+  localStorage.setItem('em.deviceDetails', 'open');
+  renderRoute(`/devices/${id}`, { me: meFixture() });
+  await screen.findByText('Settings on device');
+  expect(detail('Settings on device')).toBe('Pending (v5, device has v3)');
+});

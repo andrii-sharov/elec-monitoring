@@ -16,7 +16,7 @@ import { patchDevice } from '@/api/endpoints';
 import { queryKeys } from '@/api/queries';
 import { useSession } from '@/api/session';
 import { Button } from '@/components/ui/button';
-import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Switch } from '@/components/ui/switch';
 import { errorMessage } from '@/forms/errorMessage';
 import { FormAlert } from '@/forms/FormAlert';
@@ -33,6 +33,7 @@ export const deviceSettingsFormSchema = z
     short_outage_threshold_min: z.number().int().min(1).max(1440),
     notify_short_outages: z.boolean(),
     notify_network_outages: z.boolean(),
+    auto_update: z.boolean(),
     quiet_hours_enabled: z.boolean(),
     quiet_hours_start: timeOfDay,
     quiet_hours_end: timeOfDay,
@@ -82,6 +83,7 @@ function valuesOf(device: Device): Values {
     short_outage_threshold_min: Math.round(settings.short_outage_threshold_s / 60),
     notify_short_outages: settings.notify_short_outages,
     notify_network_outages: settings.notify_network_outages,
+    auto_update: settings.auto_update,
     quiet_hours_enabled: settings.quiet_hours !== null,
     quiet_hours_start: settings.quiet_hours?.start ?? '23:00',
     quiet_hours_end: settings.quiet_hours?.end ?? '07:00',
@@ -101,6 +103,7 @@ function toPatch(values: Values, dirty: Partial<Record<keyof Values, boolean>>) 
   if (dirty.notify_network_outages) {
     settings.notify_network_outages = values.notify_network_outages;
   }
+  if (dirty.auto_update) settings.auto_update = values.auto_update;
   if (quietFields.some((field) => dirty[field])) {
     settings.quiet_hours = values.quiet_hours_enabled
       ? { start: values.quiet_hours_start, end: values.quiet_hours_end }
@@ -222,6 +225,12 @@ export function DeviceSettingsForm({ device }: { device: Device }) {
         />
         <SwitchField
           control={control}
+          name="auto_update"
+          label={t('app.settings.autoUpdate')}
+          hint={t('app.settings.autoUpdateHint')}
+        />
+        <SwitchField
+          control={control}
           name="quiet_hours_enabled"
           label={t('app.settings.quietHours')}
         />
@@ -249,16 +258,22 @@ export function DeviceSettingsForm({ device }: { device: Device }) {
   );
 }
 
-type SwitchName = 'notify_short_outages' | 'notify_network_outages' | 'quiet_hours_enabled';
+type SwitchName =
+  | 'notify_short_outages'
+  | 'notify_network_outages'
+  | 'auto_update'
+  | 'quiet_hours_enabled';
 
 function SwitchField({
   control,
   name,
   label,
+  hint,
 }: {
   control: ReturnType<typeof useForm<Values>>['control'];
   name: SwitchName;
   label: string;
+  hint?: string;
 }) {
   return (
     <Controller
@@ -268,6 +283,7 @@ function SwitchField({
         <Field orientation="horizontal">
           <Switch aria-label={label} checked={field.value} onCheckedChange={field.onChange} />
           <FieldLabel>{label}</FieldLabel>
+          {hint ? <FieldDescription>{hint}</FieldDescription> : null}
           <FieldError errors={[fieldState.error]} />
         </Field>
       )}

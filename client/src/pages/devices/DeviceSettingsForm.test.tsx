@@ -184,3 +184,15 @@ test('a ping under 15 s on old firmware shows the firmware hint on the field', a
   ).toBeInTheDocument();
   expect(bodies).toEqual([{ settings: { ping_interval_s: 5, offline_timeout_s: 10 } }]);
 });
+
+test('the auto update switch sends auto_update', async () => {
+  serveDevice();
+  const bodies = capturePatch();
+  const { user } = await renderOwner();
+  expect(
+    screen.getByText('Stable releases install on the device\u2019s next update check.'),
+  ).toBeInTheDocument();
+  await user.click(screen.getByRole('switch', { name: 'Install updates automatically' }));
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(bodies).toEqual([{ settings: { auto_update: true } }]));
+});

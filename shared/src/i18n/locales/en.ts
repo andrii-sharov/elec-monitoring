@@ -503,6 +503,17 @@ export const en = {
       notAllowed: 'Open this page over HTTPS to install the firmware.',
     },
     device: {
+      firmware: {
+        queued: 'Update to {{version}} queued. It starts when the device checks in.',
+        installing: 'Installing {{version}}. Done by {{time}}.',
+        installingNoTime: 'Installing {{version}}.',
+        updated: 'Updated to {{version}}.',
+        failed: 'Update to {{version}} failed: {{outcome}}.',
+        available: 'Firmware {{version}} is available. You have {{current}}.',
+        cancel: 'Cancel',
+        retry: 'Retry',
+        install: 'Install',
+      },
       pause: {
         start: 'Router work',
         hint: 'Restarting or moving the router? Pause network alerts for:',
@@ -520,6 +531,7 @@ export const en = {
         firmware: 'Firmware',
         settings: 'Settings on device',
         settingsApplied: 'Applied',
+        settingsPending: 'Pending (v{{desired}}, device has v{{applied}})',
       },
       resetReason: {
         POWER_ON: 'Power on',
@@ -561,6 +573,8 @@ export const en = {
       shortThreshold: 'Short outage threshold (min)',
       notifyShort: 'Notify about short outages',
       notifyNetwork: 'Notify about suspected network outages',
+      autoUpdate: 'Install updates automatically',
+      autoUpdateHint: 'Stable releases install on the device\u2019s next update check.',
       quietHours: 'Quiet hours',
       quietStart: 'Quiet hours start',
       quietEnd: 'Quiet hours end',

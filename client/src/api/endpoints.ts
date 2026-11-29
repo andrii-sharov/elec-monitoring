@@ -12,6 +12,7 @@ import {
   deviceIdsSchema,
   createDeviceBodySchema,
   createDeviceResponseSchema,
+  firmwareUpdateSchema,
   deviceListSchema,
   devicePatchSchema,
   deviceSchema,
@@ -155,6 +156,18 @@ export function pauseNetworkAlerts(api: ApiClient, id: string, minutes: number) 
 
 export function resumeNetworkAlerts(api: ApiClient, id: string) {
   return api.request(`${device(id)}/network-pause`, { method: 'DELETE' });
+}
+
+export function installFirmware(api: ApiClient, id: string, version?: string) {
+  return api.request(`${device(id)}/firmware-update`, {
+    method: 'POST',
+    body: version === undefined ? {} : { version },
+    schema: firmwareUpdateSchema,
+  });
+}
+
+export function cancelFirmwareUpdate(api: ApiClient, id: string) {
+  return api.request(`${device(id)}/firmware-update`, { method: 'DELETE' });
 }
 
 export function rotateToken(api: ApiClient, id: string) {

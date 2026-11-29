@@ -3,11 +3,14 @@ import type { Channel, Device, Me, StatsQuery } from '@elec/shared/api';
 import {
   keepPreviousData,
   useInfiniteQuery,
+  useMutation,
+  useQueryClient,
   useQuery,
   type QueryKey,
   type UseQueryOptions,
 } from '@tanstack/react-query';
 import {
+  cancelFirmwareUpdate,
   getAllOutages,
   getChannels,
   getDeliveries,
@@ -20,6 +23,7 @@ import {
   getMembers,
   getOutages,
   getStats,
+  installFirmware,
   type OutageRange,
 } from './endpoints.ts';
 import { containsToday, type Range } from '@/lib/period';
@@ -171,5 +175,23 @@ export function useInvitePreview(token: string | null) {
     queryKey: queryKeys.invitePreview(token ?? ''),
     queryFn: () => getInvitePreview(api, token!),
     enabled: token !== null,
+  });
+}
+
+export function useInstallFirmware(id: string) {
+  const { api } = useSession();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (version?: string) => installFirmware(api, id, version),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.device(id) }),
+  });
+}
+
+export function useCancelFirmwareUpdate(id: string) {
+  const { api } = useSession();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => cancelFirmwareUpdate(api, id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.device(id) }),
   });
 }

@@ -524,6 +524,17 @@ export const uk: Dictionary = {
       notAllowed: 'Щоб установити прошивку, відкрийте сторінку через HTTPS.',
     },
     device: {
+      firmware: {
+        queued: 'Оновлення до {{version}} у черзі. Воно почнеться, коли пристрій вийде на зв’язок.',
+        installing: 'Встановлення {{version}}. Завершиться до {{time}}.',
+        installingNoTime: 'Встановлення {{version}}.',
+        updated: 'Оновлено до {{version}}.',
+        failed: 'Оновлення до {{version}} не вдалося: {{outcome}}.',
+        available: 'Доступна прошивка {{version}}. У вас {{current}}.',
+        cancel: 'Скасувати',
+        retry: 'Повторити',
+        install: 'Встановити',
+      },
       pause: {
         start: 'Роботи з роутером',
         hint: 'Перезапускаєте чи переносите роутер? Призупинити мережеві сповіщення на:',
@@ -541,6 +552,7 @@ export const uk: Dictionary = {
         firmware: 'Прошивка',
         settings: 'Налаштування на пристрої',
         settingsApplied: 'Застосовано',
+        settingsPending: 'Очікує (v{{desired}}, на пристрої v{{applied}})',
       },
       resetReason: {
         POWER_ON: 'Увімкнення живлення',
@@ -582,6 +594,9 @@ export const uk: Dictionary = {
       shortThreshold: 'Поріг тривалого відключення (хв)',
       notifyShort: 'Повідомляти про короткі відключення',
       notifyNetwork: 'Повідомляти про ймовірні збої мережі',
+      autoUpdate: 'Встановлювати оновлення автоматично',
+      autoUpdateHint:
+        'Стабільні випуски встановлюються під час наступної перевірки оновлень пристроєм.',
       quietHours: 'Тихі години',
       quietStart: 'Початок тихих годин',
       quietEnd: 'Кінець тихих годин',

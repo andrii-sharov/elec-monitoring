@@ -524,6 +524,18 @@ export const ru: Dictionary = {
       notAllowed: 'Для установки прошивки откройте страницу по HTTPS.',
     },
     device: {
+      firmware: {
+        queued:
+          'Обновление до {{version}} в очереди. Оно начнётся, когда устройство выйдет на связь.',
+        installing: 'Установка {{version}}. Завершится до {{time}}.',
+        installingNoTime: 'Установка {{version}}.',
+        updated: 'Обновлено до {{version}}.',
+        failed: 'Обновление до {{version}} не удалось: {{outcome}}.',
+        available: 'Доступна прошивка {{version}}. У вас {{current}}.',
+        cancel: 'Отменить',
+        retry: 'Повторить',
+        install: 'Установить',
+      },
       pause: {
         start: 'Работы с роутером',
         hint: 'Перезапускаете или переносите роутер? Приостановить сетевые уведомления на:',
@@ -541,6 +553,7 @@ export const ru: Dictionary = {
         firmware: 'Прошивка',
         settings: 'Настройки на устройстве',
         settingsApplied: 'Применены',
+        settingsPending: 'Ожидает (v{{desired}}, на устройстве v{{applied}})',
       },
       resetReason: {
         POWER_ON: 'Включение питания',
@@ -582,6 +595,9 @@ export const ru: Dictionary = {
       shortThreshold: 'Порог длительного отключения (мин)',
       notifyShort: 'Сообщать о коротких отключениях',
       notifyNetwork: 'Сообщать о вероятных сбоях сети',
+      autoUpdate: 'Устанавливать обновления автоматически',
+      autoUpdateHint:
+        'Стабильные выпуски устанавливаются при следующей проверке обновлений устройством.',
       quietHours: 'Тихие часы',
       quietStart: 'Начало тихих часов',
       quietEnd: 'Конец тихих часов',

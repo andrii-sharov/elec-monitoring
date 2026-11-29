@@ -15,6 +15,7 @@ import { DeviceChannels } from './DeviceChannels';
 import { DeviceMembers } from './DeviceMembers';
 import { DeviceSettingsDialog } from './DeviceSettingsDialog';
 import { DeviceSetup } from './DeviceSetup';
+import { FirmwareUpdate } from './FirmwareUpdate';
 import { NetworkPause } from './NetworkPause';
 import { DeviceHistory } from './history/DeviceHistory';
 import { DeviceStats } from './stats/DeviceStats';
@@ -89,6 +90,7 @@ function DeviceContent() {
         <DeviceHero device={data} />
       </div>
       <NetworkPause device={data} />
+      <FirmwareUpdate device={data} />
       {data.role === 'OWNER' && data.state === 'PENDING' ? (
         <SetupSection deviceId={data.id} />
       ) : null}

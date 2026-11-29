@@ -67,7 +67,12 @@ function Details({ device, now }: { device: Device; now: number }) {
         <Detail label={t('app.device.details.firmware')}>{device.firmware.version}</Detail>
       )}
       <Detail label={t('app.device.details.settings')}>
-        {sync.pending ? t('app.settings.pending') : t('app.device.details.settingsApplied')}
+        {sync.pending
+          ? t('app.device.details.settingsPending', {
+              desired: sync.desired_version,
+              applied: sync.applied_version,
+            })
+          : t('app.device.details.settingsApplied')}
       </Detail>
     </>
   );
