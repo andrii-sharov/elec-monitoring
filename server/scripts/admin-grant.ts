@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { loadDatabaseConfigOrExit } from '../src/config.ts';
 import { createDb, type Db } from '../src/db/client.ts';
 import { appUser } from '../src/db/schema/index.ts';
+import { errorText } from './errorText.ts';
 
 export type GrantResult = 'updated' | 'unchanged' | 'not_found';
 
@@ -44,7 +45,7 @@ async function main(argv: string[]): Promise<void> {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main(process.argv.slice(2)).catch((err: unknown) => {
-    console.error(err instanceof Error ? err.message : err);
+    console.error(errorText(err));
     process.exit(1);
   });
 }

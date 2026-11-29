@@ -1,4 +1,5 @@
 import { pathToFileURL } from 'node:url';
+import { errorText } from './errorText.ts';
 
 export type WebhookAction = 'set' | 'info' | 'delete';
 type Env = { botToken: string; secret: string; apiUrl: string };
@@ -41,7 +42,7 @@ async function main(argv: string[]): Promise<void> {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main(process.argv.slice(2)).catch((err: unknown) => {
-    console.error(err instanceof Error ? err.message : err);
+    console.error(errorText(err));
     process.exit(1);
   });
 }

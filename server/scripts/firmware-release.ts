@@ -11,6 +11,7 @@ import { firmwareRelease } from '../src/db/schema/index.ts';
 import { versionCode } from '../src/firmware/releases.ts';
 import { createFirmwareStore, type FirmwareStore } from '../src/firmware/store.ts';
 import { verifyRelease, type ReleaseFiles } from '../src/firmware/verify.ts';
+import { errorText } from './errorText.ts';
 
 export type ReleaseEnv = 'staging' | 'production';
 export type ReleaseOutcome = 'CREATED' | 'PUBLISHED' | 'UNCHANGED';
@@ -122,7 +123,7 @@ async function main(argv: string[]): Promise<void> {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main(process.argv.slice(2)).catch((err: unknown) => {
-    console.error(err instanceof Error ? err.message : err);
+    console.error(errorText(err));
     process.exit(1);
   });
 }
