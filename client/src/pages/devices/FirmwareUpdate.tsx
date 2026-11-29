@@ -9,11 +9,16 @@ import { useNow } from '@/lib/useNow';
 
 const recentMs = 24 * 60 * 60 * 1000;
 
+const settled = (update: Update) => update.status === 'FINISHED' || update.status === 'TIMED_OUT';
+
+function isRecentSuccess(update: Update, now: number): boolean {
+  return settled(update) && update.outcome === 'SUCCEEDED' && isRecent(update, now);
+}
+
 function isRecentFailure(update: Update, now: number): boolean {
   const failed =
-    update.status === 'TIMED_OUT' ||
-    (update.status === 'FINISHED' &&
-      (update.outcome === 'FAILED' || update.outcome === 'ROLLED_BACK'));
+    (update.status === 'TIMED_OUT' && update.outcome === null) ||
+    (settled(update) && (update.outcome === 'FAILED' || update.outcome === 'ROLLED_BACK'));
   return failed && isRecent(update, now);
 }
 
@@ -55,11 +60,7 @@ export function FirmwareUpdate({ device }: { device: Device }) {
           time: format.time(update.window_ends_at),
         })
       : t('app.device.firmware.installingNoTime', { version: update.version });
-  } else if (
-    update?.status === 'FINISHED' &&
-    update.outcome === 'SUCCEEDED' &&
-    isRecent(update, now)
-  ) {
+  } else if (update && isRecentSuccess(update, now)) {
     text = t('app.device.firmware.updated', { version: update.version });
   } else if (update && isRecentFailure(update, now)) {
     text = t('app.device.firmware.failed', {

@@ -92,6 +92,26 @@ test('a recent success is reported', async () => {
   expect(await screen.findByText('Updated to 2.2.0.')).toBeVisible();
 });
 
+test('a late success after the deadline is reported as updated without Retry', async () => {
+  serveDevice(
+    firmware(
+      { status: 'TIMED_OUT', outcome: 'SUCCEEDED', finished_at: '2026-11-21T18:30:00Z' },
+      null,
+    ),
+  );
+  renderRoute(`/devices/${id}`, { me: meFixture() });
+  expect(await screen.findByText('Updated to 2.2.0.')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+});
+
+test('a late failure after the deadline names the outcome', async () => {
+  serveDevice(
+    firmware({ status: 'TIMED_OUT', outcome: 'FAILED', finished_at: '2026-11-21T18:30:00Z' }),
+  );
+  renderRoute(`/devices/${id}`, { me: meFixture() });
+  expect(await screen.findByText('Update to 2.2.0 failed: Failed.')).toBeVisible();
+});
+
 test('a success older than a day falls back to nothing', async () => {
   serveDevice(
     firmware({ status: 'FINISHED', outcome: 'SUCCEEDED', finished_at: '2026-11-20T10:00:00Z' }),
