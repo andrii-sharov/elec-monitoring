@@ -9,7 +9,7 @@ import { applyUpdateDeadline } from '../ota/window.ts';
 import { storeWifiReport, type WifiReport } from './diagnostics.ts';
 import { closeOutage } from './outages.ts';
 import { planCheckIn, type CheckInEvent } from './plan.ts';
-import { offlineDeadline } from './rules.ts';
+import { isDuplicate, offlineDeadline } from './rules.ts';
 
 export type CheckIn = {
   type: CheckInType;
@@ -111,6 +111,10 @@ export async function recordCheckIn(
       .from(outage)
       .where(and(eq(outage.deviceId, deviceId), isNull(outage.endedAt)))
       .for('update');
+    if (isDuplicate(current, checkIn)) {
+      await storeWifi(deps, tx, deviceId, checkIn, now);
+      return reply('DUPLICATE');
+    }
     const deadline =
       current.state === 'UPDATING' ? await applyUpdateDeadline(tx, current, now) : null;
     const open = deadline?.open ?? locked;

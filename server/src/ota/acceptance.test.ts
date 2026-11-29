@@ -253,3 +253,19 @@ test('6. a planned reboot inside the window creates no power blip', async () => 
   expect(await outages()).toEqual([]);
   expect(queue.calls).toEqual([]);
 });
+
+test('7. a duplicate ping past the deadline changes nothing, and the worker expires the window', async () => {
+  const id = await installAndStart();
+  clock.set(at(605));
+  await firstPing();
+  expect(await readAttempt(id)).toMatchObject({ status: 'INSTALLING' });
+  expect(await readDevice()).toMatchObject({
+    state: 'UPDATING',
+    stateSince: START,
+    lastSeenAt: PING_AT,
+  });
+  expect(await outages()).toEqual([]);
+  expect(await expireUpdateWindows(monitorDeps())).toBe(1);
+  expect(await readAttempt(id)).toMatchObject({ status: 'TIMED_OUT' });
+  expect(await readDevice()).toMatchObject({ state: 'OFFLINE', stateSince: DEADLINE });
+});
