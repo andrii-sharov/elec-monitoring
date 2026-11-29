@@ -41,11 +41,22 @@ void test_parses_pending_update() {
   TEST_ASSERT_TRUE(u.has_value());
   TEST_ASSERT_EQUAL_STRING("a1", u->attemptId.c_str());
   TEST_ASSERT_EQUAL_STRING("2.1.0", u->version.c_str());
+  TEST_ASSERT_EQUAL_STRING("https://x/fw.bin", u->url.c_str());
   TEST_ASSERT_EQUAL_UINT32(1000, u->size);
   TEST_ASSERT_EQUAL_UINT8(0xaa, u->sha256[0]);
   TEST_ASSERT_EQUAL_UINT8(0xaa, u->sha256[31]);
   TEST_ASSERT_EQUAL_size_t(70, u->signature.size());
   TEST_ASSERT_EQUAL_UINT8(0xbb, u->signature[69]);
+}
+
+void test_pending_update_needs_url() {
+  std::string base = pending("a1", "1000", kSha, kSig);
+  std::string noUrl = base;
+  noUrl.replace(noUrl.find(R"("url":"https://x/fw.bin",)"), 25, "");
+  TEST_ASSERT_FALSE(parsePendingUpdate(noUrl.c_str()));
+  std::string emptyUrl = base;
+  emptyUrl.replace(emptyUrl.find("https://x/fw.bin"), 16, "");
+  TEST_ASSERT_FALSE(parsePendingUpdate(emptyUrl.c_str()));
 }
 
 void test_pending_update_rejects_bad_input() {
@@ -104,6 +115,7 @@ int main() {
   RUN_TEST(test_settings_interval_is_clamped);
   RUN_TEST(test_settings_missing_field);
   RUN_TEST(test_parses_pending_update);
+  RUN_TEST(test_pending_update_needs_url);
   RUN_TEST(test_pending_update_rejects_bad_input);
   RUN_TEST(test_start_confirmed);
   RUN_TEST(test_parse_header_uint);

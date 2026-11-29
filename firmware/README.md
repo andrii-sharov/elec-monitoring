@@ -48,6 +48,28 @@ Check the OTA key fingerprint against the boot line:
 openssl pkey -pubin -in keys/ota-signing.pub.pem -outform DER | shasum -a 256 | cut -c1-16
 ```
 
+## OTA updates
+
+The device checks `GET /device/updates/pending` after its `BOOT` is
+acknowledged, on every reconnect, when a ping answer carries
+`X-Firmware-Update: pending`, and about once an hour. For an offered
+release it saves an OTA record in NVS (`ota_stage`, `ota_id`, `ota_ver`,
+`ota_out`), asks for the window (`start`), streams the image to the
+inactive slot (resuming up to 3 times with `Range`), checks the SHA-256
+and the ECDSA P-256 signature against `keys/ota-signing.pub.pem`, then
+switches slots and reboots. A failure keeps the old firmware and reports
+`FAILED`.
+
+The new image starts in the bootloader's pending-verify state
+(`verifyRollbackLater()` keeps the Arduino core from confirming it). It
+confirms itself only when the server answers its `SUCCEEDED` result with
+`2xx` within 3 min of boot. Otherwise it rolls back, and the previous
+firmware reports `ROLLED_BACK` from the saved record. The download URL
+must be on the build's API server, so the token is never sent elsewhere.
+
+2.2.0 is the first firmware that installs updates. Boards on 2.0.0 or
+2.1.0 need one USB flash of 2.2.0 or later.
+
 ## Signing key
 
 The private key is the GitHub secret `FIRMWARE_SIGNING_KEY`, backed up in

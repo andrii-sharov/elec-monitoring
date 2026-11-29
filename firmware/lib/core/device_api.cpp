@@ -49,15 +49,17 @@ std::optional<PendingUpdate> parsePendingUpdate(const char* json) {
 
   const char* attemptId = doc["attempt_id"];
   const char* version = doc["version"];
+  const char* url = doc["url"];
   const char* sha = doc["sha256"];
   const char* signature = doc["signature"];
   if (attemptId == nullptr || *attemptId == '\0') return std::nullopt;
   if (version == nullptr || *version == '\0') return std::nullopt;
+  if (url == nullptr || *url == '\0') return std::nullopt;
   if (!doc["size"].is<uint32_t>()) return std::nullopt;
   uint32_t size = doc["size"];
   if (size == 0 || size > kMaxImageSize) return std::nullopt;
 
-  PendingUpdate update{attemptId, version, size, {}, {}};
+  PendingUpdate update{attemptId, version, url, size, {}, {}};
   if (sha == nullptr || strlen(sha) != 64 || !hexDecode(sha, update.sha256.data(), 32)) {
     return std::nullopt;
   }

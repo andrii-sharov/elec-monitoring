@@ -1,4 +1,6 @@
 #pragma once
+#include <HTTPClient.h>
+
 #include <optional>
 #include <string>
 
@@ -33,4 +35,6 @@ RawResponse postUpdateStart(const std::string& attemptId, const std::string& jso
                             const std::string& token);
 RawResponse postUpdateResult(const std::string& attemptId, const std::string& json,
                              const std::string& token);
+int openStream(HTTPClient& http, const std::string& url, const std::string& token,
+               uint32_t rangeStart);
 }  // namespace api

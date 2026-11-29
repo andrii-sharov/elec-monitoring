@@ -13,6 +13,7 @@ enum class UpdateOutcome : uint8_t { Succeeded = 1, Failed = 2, RolledBack = 3 }
 struct PendingUpdate {
   std::string attemptId;
   std::string version;
+  std::string url;
   uint32_t size;
   std::array<uint8_t, 32> sha256;
   std::vector<uint8_t> signature;

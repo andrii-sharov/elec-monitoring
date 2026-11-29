@@ -38,6 +38,7 @@ from the app. Only 2.4 GHz Wi-Fi works.
 | Red  | none (3.3 V)        | off                 | No power / no USB                         |
 | Blue | GPIO 8 (active low) | slow blink (1 Hz)   | Setup mode                                |
 | Blue | GPIO 8 (active low) | fast blink (5 Hz)   | Wi-Fi connecting                          |
+| Blue | GPIO 8 (active low) | blink (2 Hz)        | Installing a firmware update. Keep power  |
 | Blue | GPIO 8 (active low) | short flash         | Check-in delivered (server replied `204`) |
 | Blue | GPIO 8 (active low) | solid on            | Last check-in failed                      |
 | Blue | GPIO 8 (active low) | solid on for 1 s    | BOOT held 5 s, setup mode starts          |
@@ -46,7 +47,7 @@ from the app. Only 2.4 GHz Wi-Fi works.
 ## Serial log
 
 `pio device monitor` (115200 baud), from `firmware/`. The log never shows
-the device token, the Wi-Fi password or the pairing code.
+the device token, the Wi-Fi password, the pairing code or the update signature.
 
 | Line                                                              | Meaning                                                                                           |
 | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
@@ -63,6 +64,22 @@ the device token, the Wi-Fi password or the pairing code.
 | `settings v3 applied (ping 10 s)`                                 | Server settings fetched, saved and confirmed. New ping interval is in use                         |
 | `settings fetch -> 500`                                           | Fetching new settings failed or was malformed. Retried on the next delivered check-in             |
 | `settings applied -> 500`                                         | Settings are in use, but the server did not get the confirmation                                  |
+| `update check -> 204`                                             | No firmware update waiting. Another status: the check failed, retried in 1 min up to 1 h          |
+| `update 2.2.0 offered (attempt a1b2…)`                            | The server offers a firmware update                                                               |
+| `update start -> 200, window until 2026-11-21T16:52:00Z`          | Update window confirmed, the install starts. Pings pause until the result                         |
+| `update start -> 409`                                             | Start refused (cancelled, expired `410`) or failed (`5xx`, retried in 1 min). Nothing installed   |
+| `update download 289/1156 KB`                                     | Download progress in KB, every 25 %                                                               |
+| `update download -> 404`                                          | The image could not be downloaded. `5xx` and network errors resume up to 3 times                  |
+| `update download stalled at 512 KB` / `resuming at 512 KB`        | No data for 15 s, the download continues from that point (`Range`)                                |
+| `update verify ok`                                                | SHA-256 and the signature match the release                                                       |
+| `update verify failed (sha256\|signature)`                        | The image does not match. Nothing is installed, the result is `FAILED`                            |
+| `update flash failed (ESP_ERR_…)`                                 | Writing the inactive slot failed. Nothing is installed, the result is `FAILED`                    |
+| `update rebooting into 2.2.0`                                     | The new image is installed, restarting into it                                                    |
+| `update result ROLLED_BACK -> 204`                                | Update result sent. Retried with backoff (2 s up to 60 s) until the server answers                |
+| `update self-check ok, image confirmed`                           | The new firmware reached the server within 3 min of boot and keeps running                        |
+| `update self-check timed out, rolling back`                       | No `2xx` for the result within 3 min of boot. The previous firmware starts and reports it         |
+| `update self-check rejected, rolling back`                        | The server refused the result (`4xx`). The previous firmware starts and reports it                |
+| `update rollback failed (…), keeping this image`                  | No previous firmware to return to. The new image stays and reports `SUCCEEDED`                    |
 | `setup mode ElecMonitor-3F2A (button\|no config\|token rejected)` | Setup mode started and why                                                                        |
 | `setup wifi retry (reason 15)`                                    | Setup Wi-Fi attempt failed, trying again (up to 3 tries, 2 for network not found)                 |
 | `setup wifi -> WIFI_AUTH_FAILED (reason 15)`                      | Setup Wi-Fi test result after the retries (`WIFI_NOT_FOUND`, `WIFI_FAILED`), with the last reason |
@@ -74,10 +91,18 @@ the device token, the Wi-Fi password or the pairing code.
 | `E (…) wifi:…`                                                    | Wi-Fi driver message, harmless if check-ins still get `204`                                       |
 
 Negative statuses are network errors: `-1` can't connect (server down,
-TLS failed), `-11` no answer within 10 s.
+TLS failed), `-8` response body over 2 KB, `-11` no answer within 10 s.
 
 Common Wi-Fi reason codes: `2` auth expired, `8` left on purpose, `15`
 handshake timeout (often a wrong password), `201` network not found, `202`
 auth failed, `204` handshake timeout.
 
 `rssi` is signal strength in dBm: above -60 is good, below -80 is weak.
+
+## Firmware updates
+
+After an update the device reports the result before its `BOOT`. Until
+that report gets an answer it sends no check-ins. A new image that crashes,
+hangs or can't reach the server within 3 min returns to the previous
+firmware on its own. A power cut during the download leaves the old
+firmware running, and it reports `FAILED` on the next boot.

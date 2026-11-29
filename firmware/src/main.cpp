@@ -1,4 +1,6 @@
 #include <Arduino.h>
+#include <ArduinoJson.h>
+#include <esp_ota_ops.h>
 #include <esp_random.h>
 #include <esp_system.h>
 #include <esp_task_wdt.h>
@@ -14,10 +16,13 @@
 #include "device_api.h"
 #include "led.h"
 #include "net.h"
+#include "ota.h"
+#include "ota_record.h"
 #include "portal.h"
 #include "reset_reason.h"
 #include "setup.h"
 #include "store.h"
+#include "update_check.h"
 #include "uuid.h"
 
 extern const char otaKeyPem[] asm("_binary_keys_ota_signing_pub_pem_start");
@@ -27,6 +32,9 @@ constexpr uint32_t kWatchdogMs = 60000;
 constexpr uint64_t kHeldLedMs = 1000;
 constexpr uint64_t kHeapLogMs = 600000;
 constexpr uint32_t kLoopDelayMs = 20;
+constexpr uint32_t kReportBaseMs = 2000;
+constexpr uint32_t kReportCapMs = 60000;
+constexpr uint64_t kSelfCheckMs = 180000;
 
 struct EspRandom : Random {
   uint32_t next() override { return esp_random(); }
@@ -39,6 +47,12 @@ std::optional<BootSession> session;
 std::optional<CheckInScheduler> scheduler;
 std::optional<CheckInClient> client;
 std::optional<uint32_t> settingsWanted;
+UpdateCheckSchedule updateCheck(espRandom);
+Backoff reportBackoff(kReportBaseMs, kReportCapMs, espRandom);
+OtaRecord otaRecord{OtaStage::None, {}, {}, UpdateOutcome::Failed};
+bool selfCheck = false;
+uint64_t reportAtMs = 0;
+std::optional<PendingUpdate> offered;
 bool setupMode = false;
 uint64_t lastHeapLogMs = 0;
 
@@ -125,7 +139,7 @@ void syncSettings() {
   if (acked.status != 204) Serial.printf("settings applied -> %d\n", acked.status);
 }
 
-bool runCheckIns(uint64_t nowMs) {
+void pollNet(uint64_t nowMs) {
   uint32_t uptimeS = static_cast<uint32_t>(nowMs / 1000);
   for (const net::Event& event : net::poll(nowMs)) {
     switch (event.kind) {
@@ -137,28 +151,161 @@ bool runCheckIns(uint64_t nowMs) {
         break;
       case net::EventKind::LinkReady:
         scheduler->onLinkReady(nowMs);
+        if (scheduler->bootAcknowledged()) updateCheck.onContact(nowMs);
         break;
       case net::EventKind::LinkLost:
         scheduler->onLinkLost(nowMs);
         settingsWanted.reset();
+        offered.reset();
         break;
     }
   }
+}
 
+bool runCheckIn(uint64_t nowMs) {
   std::optional<PreparedCheckIn> prepared =
       client->prepare(nowMs, net::rssi(), config.settings.version);
   if (!prepared) return false;
+  bool bootWasAcknowledged = scheduler->bootAcknowledged();
   api::Response response = api::postCheckIn(prepared->json, config.token);
   uint64_t doneMs = devclock::nowMs();
   CheckInOutcome outcome =
       client->complete(*prepared, response.status, response.retryAfterS, doneMs, net::wifiUp());
   logCheckIn(*prepared, response, outcome);
+  if (!bootWasAcknowledged && scheduler->bootAcknowledged()) updateCheck.onContact(doneMs);
   if (outcome == CheckInOutcome::Accepted) {
     led::flash(doneMs);
     armSettingsSync(response);
+    if (response.firmwarePending) updateCheck.onTrigger(doneMs);
   }
   if (outcome == CheckInOutcome::Unauthorized) enterSetup(SetupReason::TokenRejected, doneMs);
   return true;
+}
+
+bool otaOutstanding() { return otaRecord.stage != OtaStage::None; }
+
+void resumeOta() {
+  const esp_partition_t* running = esp_ota_get_running_partition();
+  esp_ota_img_states_t state;
+  bool pendingVerify = running != nullptr &&
+                       esp_ota_get_state_partition(running, &state) == ESP_OK &&
+                       state == ESP_OTA_IMG_PENDING_VERIFY;
+  OtaRecord saved = store::loadOta();
+  OtaResume resume = resumeAfterBoot(saved, FW_VERSION, pendingVerify);
+  if (pendingVerify && resume.action != OtaBootAction::SelfCheck) {
+    esp_ota_mark_app_valid_cancel_rollback();
+  }
+  if (resume.action == OtaBootAction::None) return;
+  otaRecord = resume.record;
+  selfCheck = resume.action == OtaBootAction::SelfCheck;
+  if (!selfCheck && saved.stage != OtaStage::Result) store::saveOta(otaRecord);
+}
+
+void finishOta() {
+  store::clearOta();
+  otaRecord = {OtaStage::None, {}, {}, UpdateOutcome::Failed};
+  selfCheck = false;
+  reportBackoff.reset();
+}
+
+void rollBack() {
+  Serial.flush();
+  esp_err_t err = esp_ota_mark_app_invalid_rollback_and_reboot();
+  Serial.printf("update rollback failed (%s), keeping this image\n", esp_err_to_name(err));
+  esp_ota_mark_app_valid_cancel_rollback();
+  selfCheck = false;
+  otaRecord.stage = OtaStage::Result;
+  store::saveOta(otaRecord);
+}
+
+void reportOta() {
+  esp_task_wdt_reset();
+  api::RawResponse response = api::postUpdateResult(
+      otaRecord.attemptId, buildResultJson(otaRecord.outcome, FW_VERSION, session->bootId()),
+      config.token);
+  esp_task_wdt_reset();
+  Serial.printf("update result %s -> %d\n", outcomeName(otaRecord.outcome), response.status);
+  if (reportAckFor(response.status) == ReportAck::Retry) {
+    reportAtMs = devclock::nowMs() + reportBackoff.nextDelayMs(response.retryAfterS);
+    return;
+  }
+  if (selfCheck) {
+    if (response.status < 200 || response.status >= 300) {
+      Serial.println("update self-check rejected, rolling back");
+      rollBack();
+      return;
+    }
+    esp_ota_mark_app_valid_cancel_rollback();
+    Serial.println("update self-check ok, image confirmed");
+  }
+  finishOta();
+}
+
+void checkForUpdate() {
+  esp_task_wdt_reset();
+  api::RawResponse response = api::getPendingUpdate(config.token);
+  uint64_t doneMs = devclock::nowMs();
+  std::optional<PendingUpdate> update;
+  if (response.status == 200) update = parsePendingUpdate(response.body.c_str());
+  if (!update) {
+    Serial.printf("update check -> %d%s\n", response.status,
+                  response.status == 200 ? ", malformed" : "");
+    updateCheck.onResult(response.status == 204, doneMs);
+    return;
+  }
+  updateCheck.onResult(true, doneMs);
+  Serial.printf("update %s offered (attempt %s)\n", update->version.c_str(),
+                update->attemptId.c_str());
+  if (!otaOutstanding()) offered = std::move(update);
+}
+
+std::string windowEnds(const std::string& body) {
+  JsonDocument doc;
+  if (deserializeJson(doc, body)) return "?";
+  const char* ends = doc["window_ends_at"];
+  return ends != nullptr ? ends : "?";
+}
+
+void installOffered() {
+  PendingUpdate update = std::move(*offered);
+  offered.reset();
+  OtaRecord record{OtaStage::Starting, update.attemptId, update.version, UpdateOutcome::Failed};
+  store::saveOta(record);
+
+  esp_task_wdt_reset();
+  api::RawResponse started = api::postUpdateStart(
+      update.attemptId, buildStartJson(update.version, session->bootId()), config.token);
+  esp_task_wdt_reset();
+  if (started.status != 200 || !startConfirmed(started.body.c_str(), update.attemptId)) {
+    Serial.printf("update start -> %d\n", started.status);
+    store::clearOta();
+    if (startAckFor(started.status) == ReportAck::Retry) {
+      updateCheck.onResult(false, devclock::nowMs());
+    }
+    return;
+  }
+  Serial.printf("update start -> 200, window until %s\n", windowEnds(started.body).c_str());
+
+  record.stage = OtaStage::Installing;
+  store::saveOta(record);
+  wifiLog.setPlanned(true);
+  led::show(LedPattern::Updating, devclock::nowMs());
+  InstallResult result = ota::install(update, config.token);
+  if (result == InstallResult::Ok) {
+    record.stage = OtaStage::Rebooting;
+    store::saveOta(record);
+    Serial.printf("update rebooting into %s\n", update.version.c_str());
+    Serial.flush();
+    esp_restart();
+  }
+
+  wifiLog.setPlanned(false);
+  record.stage = OtaStage::Result;
+  record.outcome = UpdateOutcome::Failed;
+  store::saveOta(record);
+  otaRecord = record;
+  reportBackoff.reset();
+  reportAtMs = devclock::nowMs();
 }
 
 void logHeap(uint64_t nowMs) {
@@ -168,6 +315,8 @@ void logHeap(uint64_t nowMs) {
                 static_cast<unsigned>(ESP.getMinFreeHeap()));
 }
 }  // namespace
+
+extern "C" bool verifyRollbackLater() { return true; }
 
 void setup() {
   Serial.begin(115200);
@@ -188,6 +337,7 @@ void setup() {
   session.emplace(uuidV4(espRandom), reason, FW_VERSION);
   scheduler.emplace(config.settings.pingIntervalS, espRandom);
   client.emplace(*session, *scheduler, wifiLog);
+  resumeOta();
   Serial.printf("boot fw %s server %s reason %s id %s ota key %s\n", FW_VERSION, SERVER_URL,
                 resetReasonName(reason), session->bootId().c_str(), otaKeyFingerprint().c_str());
 }
@@ -210,9 +360,27 @@ void loop() {
     return;
   }
 
-  bool requested = runCheckIns(nowMs);
-  if (setupMode) return;
-  if (!requested && settingsWanted && net::linkReady()) syncSettings();
-  led::show(ledPatternFor({false, net::wifiUp(), scheduler->lastFailed()}), nowMs);
+  pollNet(nowMs);
+  if (selfCheck && nowMs >= kSelfCheckMs) {
+    Serial.println("update self-check timed out, rolling back");
+    rollBack();
+  }
+
+  bool linkReady = net::linkReady();
+  if (otaOutstanding()) {
+    if (linkReady && nowMs >= reportAtMs) reportOta();
+  } else if (offered && linkReady) {
+    installOffered();
+  } else {
+    bool requested = runCheckIn(nowMs);
+    if (setupMode) return;
+    if (!requested && linkReady && settingsWanted) {
+      syncSettings();
+    } else if (!requested && linkReady && scheduler->bootAcknowledged() &&
+               updateCheck.due(nowMs)) {
+      checkForUpdate();
+    }
+  }
+  led::show(ledPatternFor({false, net::wifiUp(), scheduler->lastFailed(), false}), nowMs);
   delay(kLoopDelayMs);
 }
