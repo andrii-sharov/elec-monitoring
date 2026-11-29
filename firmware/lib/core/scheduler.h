@@ -23,6 +23,7 @@ class CheckInScheduler {
   std::optional<Due> due(uint64_t nowMs) const;
   void onResult(CheckInType type, CheckInOutcome outcome, std::optional<uint32_t> retryAfterS,
                 uint64_t nowMs);
+  void setInterval(uint32_t pingIntervalS) { pingIntervalS_ = pingIntervalS; }
   bool bootAcknowledged() const { return bootAcknowledged_; }
   bool unauthorized() const { return unauthorized_; }
   bool lastFailed() const { return lastFailed_; }

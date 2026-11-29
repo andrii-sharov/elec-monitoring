@@ -60,6 +60,9 @@ the device token, the Wi-Fi password or the pairing code.
 | `PING -> 204 (seq 42, events 2)`                                  | Ping delivered with 2 Wi-Fi diagnostic records                                                    |
 | `PING -> 429, retry in 30 s`                                      | Rate limited, waiting for `Retry-After`                                                           |
 | `PING -> 401, token rejected`                                     | Token rejected (rotated or device deleted). Setup mode starts                                     |
+| `settings v3 applied (ping 10 s)`                                 | Server settings fetched, saved and confirmed. New ping interval is in use                         |
+| `settings fetch -> 500`                                           | Fetching new settings failed or was malformed. Retried on the next delivered check-in             |
+| `settings applied -> 500`                                         | Settings are in use, but the server did not get the confirmation                                  |
 | `setup mode ElecMonitor-3F2A (button\|no config\|token rejected)` | Setup mode started and why                                                                        |
 | `setup wifi retry (reason 15)`                                    | Setup Wi-Fi attempt failed, trying again (up to 3 tries, 2 for network not found)                 |
 | `setup wifi -> WIFI_AUTH_FAILED (reason 15)`                      | Setup Wi-Fi test result after the retries (`WIFI_NOT_FOUND`, `WIFI_FAILED`), with the last reason |

@@ -34,4 +34,12 @@ void saveSetup(const SetupForm& form, const std::optional<ClaimResult>& claim) {
   }
   prefs.end();
 }
+
+void saveSettings(const DeviceSettings& settings) {
+  Preferences prefs;
+  prefs.begin(kNamespace, false);
+  prefs.putUInt("set_ver", settings.version);
+  prefs.putUInt("ping_s", settings.pingIntervalS);
+  prefs.end();
+}
 }  // namespace store

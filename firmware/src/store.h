@@ -16,4 +16,5 @@ struct StoredConfig {
 namespace store {
 StoredConfig load();
 void saveSetup(const SetupForm& form, const std::optional<ClaimResult>& claim);
+void saveSettings(const DeviceSettings& settings);
 }  // namespace store

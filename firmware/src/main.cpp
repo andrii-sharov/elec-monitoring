@@ -11,6 +11,7 @@
 #include "button.h"
 #include "checkin_client.h"
 #include "clock.h"
+#include "device_api.h"
 #include "led.h"
 #include "net.h"
 #include "portal.h"
@@ -95,6 +96,24 @@ void logCheckIn(const PreparedCheckIn& sent, const api::Response& response,
   }
 }
 
+void syncSettings(const api::Response& response) {
+  if (!response.settingsVersion || *response.settingsVersion == config.settings.version) return;
+  api::RawResponse fetched = api::getSettings(config.token);
+  std::optional<DeviceSettings> settings;
+  if (fetched.status == 200) settings = parseSettingsResponse(fetched.body.c_str());
+  if (!settings) {
+    Serial.printf("settings fetch -> %d\n", fetched.status);
+    return;
+  }
+  config.settings = *settings;
+  scheduler->setInterval(settings->pingIntervalS);
+  store::saveSettings(*settings);
+  Serial.printf("settings v%u applied (ping %u s)\n", static_cast<unsigned>(settings->version),
+                static_cast<unsigned>(settings->pingIntervalS));
+  api::RawResponse acked = api::postSettingsApplied(settings->version, config.token);
+  if (acked.status != 204) Serial.printf("settings applied -> %d\n", acked.status);
+}
+
 void runCheckIns(uint64_t nowMs) {
   uint32_t uptimeS = static_cast<uint32_t>(nowMs / 1000);
   for (const net::Event& event : net::poll(nowMs)) {
@@ -122,7 +141,10 @@ void runCheckIns(uint64_t nowMs) {
   CheckInOutcome outcome =
       client->complete(*prepared, response.status, response.retryAfterS, doneMs, net::wifiUp());
   logCheckIn(*prepared, response, outcome);
-  if (outcome == CheckInOutcome::Accepted) led::flash(doneMs);
+  if (outcome == CheckInOutcome::Accepted) {
+    led::flash(doneMs);
+    syncSettings(response);
+  }
   if (outcome == CheckInOutcome::Unauthorized) enterSetup(SetupReason::TokenRejected, doneMs);
 }
 

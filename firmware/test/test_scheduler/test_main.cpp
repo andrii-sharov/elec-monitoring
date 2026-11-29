@@ -271,6 +271,15 @@ void test_next_at_reports_the_wait() {
   TEST_ASSERT_EQUAL_UINT64(3 * kS, s.nextAtMs());
 }
 
+void test_set_interval_changes_next_ping() {
+  FixedRandom random(kMaxJitter);
+  CheckInScheduler s(30, random);
+  bootAccepted(s, 0);
+  s.setInterval(10);
+  s.onResult(CheckInType::Ping, CheckInOutcome::Accepted, std::nullopt, 30 * kS);
+  TEST_ASSERT_EQUAL_UINT64(40 * kS, s.nextAtMs());
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_nothing_due_before_link_ready);
@@ -294,5 +303,6 @@ int main() {
   RUN_TEST(test_never_more_than_six_requests_a_minute);
   RUN_TEST(test_outcome_for_status);
   RUN_TEST(test_next_at_reports_the_wait);
+  RUN_TEST(test_set_interval_changes_next_ping);
   return UNITY_END();
 }
