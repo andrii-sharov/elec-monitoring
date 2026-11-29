@@ -466,6 +466,9 @@ power cut during download, heap during OTA.
 - [ ] Security review and dependency audit
 - [ ] Production: Supabase, EC2 API and worker, Vercel apps, domains,
       Telegram webhook, Resend domain
+- [ ] Production `API_URL` equals the production firmware's server URL
+      exactly; the device refuses an OTA `url` outside its built-in server
+      origin
 - [ ] CI/CD: staging smoke tests (health, auth refresh, device check-in,
       client deep link) gate production releases
 

@@ -302,7 +302,9 @@ missing from storage answers `404`. Rate limit:
 before switching slots.
 
 In the `pending` payload, `sha256` and `signature` are lowercase hex and
-`url` is `${urls.api}/api/v1/device/firmware/<version>`.
+`url` is `${urls.api}/api/v1/device/firmware/<version>`. The device
+refuses a `url` outside its built-in server origin, so `API_URL` must
+equal the firmware's server URL exactly.
 
 ### `POST /api/v1/device/updates/:id/start`
 

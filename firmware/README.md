@@ -36,6 +36,13 @@ own API:
 custom_server_url = http://192.168.1.20:3000
 ```
 
+OTA only works against an HTTPS server whose origin equals both the
+build's `custom_server_url` and the server's `API_URL`. The device refuses
+a download `url` outside its built-in server origin, and the server
+accepts `http://` in `API_URL` only for `localhost`, which the board
+cannot reach. A LAN `http://` server can test settings sync but not OTA,
+so test OTA on staging.
+
 ## Permanent parts
 
 The bootloader, `partitions.csv` and `keys/ota-signing.pub.pem` stay on

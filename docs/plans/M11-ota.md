@@ -516,6 +516,13 @@ On staging with a real ESP32-C3. Tag `fw-v2.2.0`, USB-flash it from the
   power returns it reports `FAILED`. If the 10 min window passed first, a
   `🟠 … firmware update didn’t finish` Telegram message arrives at the
   deadline.
+- **Wi-Fi drop during download:** turn the router off mid-download for
+  about 20 s → the download resumes through `Range` (serial shows a
+  resume) and the update succeeds.
+- **Power cut and quick restore:** unplug the board mid-download and
+  restore power within 10 min → the board reports `FAILED`, the history
+  shows a suspected power interruption (power blip), and a power-blip
+  message arrives.
 - **Heap during OTA:** `heap free … min …` stays above ~40 KB through the
   download.
 - **Automatic updates:** turn the switch on and publish a newer release →
