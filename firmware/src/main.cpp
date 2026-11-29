@@ -38,6 +38,7 @@ WifiLog wifiLog;
 std::optional<BootSession> session;
 std::optional<CheckInScheduler> scheduler;
 std::optional<CheckInClient> client;
+std::optional<uint32_t> settingsWanted;
 bool setupMode = false;
 uint64_t lastHeapLogMs = 0;
 
@@ -96,8 +97,17 @@ void logCheckIn(const PreparedCheckIn& sent, const api::Response& response,
   }
 }
 
-void syncSettings(const api::Response& response) {
-  if (!response.settingsVersion || *response.settingsVersion == config.settings.version) return;
+void armSettingsSync(const api::Response& response) {
+  if (response.settingsVersion && *response.settingsVersion != config.settings.version) {
+    settingsWanted = response.settingsVersion;
+  } else {
+    settingsWanted.reset();
+  }
+}
+
+void syncSettings() {
+  settingsWanted.reset();
+  esp_task_wdt_reset();
   api::RawResponse fetched = api::getSettings(config.token);
   std::optional<DeviceSettings> settings;
   if (fetched.status == 200) settings = parseSettingsResponse(fetched.body.c_str());
@@ -110,11 +120,12 @@ void syncSettings(const api::Response& response) {
   store::saveSettings(*settings);
   Serial.printf("settings v%u applied (ping %u s)\n", static_cast<unsigned>(settings->version),
                 static_cast<unsigned>(settings->pingIntervalS));
+  esp_task_wdt_reset();
   api::RawResponse acked = api::postSettingsApplied(settings->version, config.token);
   if (acked.status != 204) Serial.printf("settings applied -> %d\n", acked.status);
 }
 
-void runCheckIns(uint64_t nowMs) {
+bool runCheckIns(uint64_t nowMs) {
   uint32_t uptimeS = static_cast<uint32_t>(nowMs / 1000);
   for (const net::Event& event : net::poll(nowMs)) {
     switch (event.kind) {
@@ -135,7 +146,7 @@ void runCheckIns(uint64_t nowMs) {
 
   std::optional<PreparedCheckIn> prepared =
       client->prepare(nowMs, net::rssi(), config.settings.version);
-  if (!prepared) return;
+  if (!prepared) return false;
   api::Response response = api::postCheckIn(prepared->json, config.token);
   uint64_t doneMs = devclock::nowMs();
   CheckInOutcome outcome =
@@ -143,9 +154,10 @@ void runCheckIns(uint64_t nowMs) {
   logCheckIn(*prepared, response, outcome);
   if (outcome == CheckInOutcome::Accepted) {
     led::flash(doneMs);
-    syncSettings(response);
+    armSettingsSync(response);
   }
   if (outcome == CheckInOutcome::Unauthorized) enterSetup(SetupReason::TokenRejected, doneMs);
+  return true;
 }
 
 void logHeap(uint64_t nowMs) {
@@ -197,8 +209,9 @@ void loop() {
     return;
   }
 
-  runCheckIns(nowMs);
+  bool requested = runCheckIns(nowMs);
   if (setupMode) return;
+  if (!requested && settingsWanted && net::wifiUp()) syncSettings();
   led::show(ledPatternFor({false, net::wifiUp(), scheduler->lastFailed()}), nowMs);
   delay(kLoopDelayMs);
 }
