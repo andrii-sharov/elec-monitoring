@@ -20,6 +20,12 @@ OtaResume resumeAfterBoot(const OtaRecord& saved, const std::string& runningVers
       return {OtaBootAction::None, saved};
     case OtaStage::Starting:
     case OtaStage::Installing:
+      if (pendingVerify && runningVersion == saved.targetVersion) {
+        OtaRecord record = saved;
+        record.stage = OtaStage::Rebooting;
+        record.outcome = UpdateOutcome::Succeeded;
+        return {OtaBootAction::SelfCheck, record};
+      }
       return report(saved, UpdateOutcome::Failed);
     case OtaStage::Rebooting:
       if (runningVersion != saved.targetVersion) return report(saved, UpdateOutcome::RolledBack);

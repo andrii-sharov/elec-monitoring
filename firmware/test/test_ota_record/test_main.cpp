@@ -33,6 +33,23 @@ void test_rebooted_into_target_pending_self_checks() {
   TEST_ASSERT_EQUAL_STRING("attempt-1", resume.record.attemptId.c_str());
 }
 
+void test_new_image_before_rebooting_stage_self_checks() {
+  for (OtaStage stage : {OtaStage::Starting, OtaStage::Installing}) {
+    OtaResume resume = resumeAfterBoot(record(stage), "1.2.0", true);
+    TEST_ASSERT_EQUAL(OtaBootAction::SelfCheck, resume.action);
+    TEST_ASSERT_EQUAL(OtaStage::Rebooting, resume.record.stage);
+    TEST_ASSERT_EQUAL(UpdateOutcome::Succeeded, resume.record.outcome);
+    TEST_ASSERT_EQUAL_STRING("attempt-1", resume.record.attemptId.c_str());
+  }
+}
+
+void test_rebooted_into_old_while_pending_reports_rolled_back() {
+  OtaResume resume = resumeAfterBoot(record(OtaStage::Rebooting), "1.1.0", true);
+  TEST_ASSERT_EQUAL(OtaBootAction::Report, resume.action);
+  TEST_ASSERT_EQUAL(OtaStage::Result, resume.record.stage);
+  TEST_ASSERT_EQUAL(UpdateOutcome::RolledBack, resume.record.outcome);
+}
+
 void test_rebooted_into_target_not_pending_reports_succeeded() {
   OtaResume resume = resumeAfterBoot(record(OtaStage::Rebooting), "1.2.0", false);
   TEST_ASSERT_EQUAL(OtaBootAction::Report, resume.action);
@@ -79,6 +96,8 @@ int main() {
   RUN_TEST(test_no_record_does_nothing);
   RUN_TEST(test_resume_mid_download_reports_failed);
   RUN_TEST(test_rebooted_into_target_pending_self_checks);
+  RUN_TEST(test_new_image_before_rebooting_stage_self_checks);
+  RUN_TEST(test_rebooted_into_old_while_pending_reports_rolled_back);
   RUN_TEST(test_rebooted_into_target_not_pending_reports_succeeded);
   RUN_TEST(test_rebooted_into_old_reports_rolled_back);
   RUN_TEST(test_result_is_resent);

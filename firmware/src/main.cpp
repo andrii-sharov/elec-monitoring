@@ -202,7 +202,7 @@ void resumeOta() {
   if (resume.action == OtaBootAction::None) return;
   otaRecord = resume.record;
   selfCheck = resume.action == OtaBootAction::SelfCheck;
-  if (!selfCheck && saved.stage != OtaStage::Result) store::saveOta(otaRecord);
+  if (otaRecord.stage != saved.stage) store::saveOta(otaRecord);
 }
 
 void finishOta() {
