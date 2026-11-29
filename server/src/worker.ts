@@ -9,6 +9,7 @@ import { runDeliveryLoop } from './notifications/deliveryLoop.ts';
 import { createPacer } from './notifications/pacer.ts';
 import { createNotificationQueue } from './notifications/queue.ts';
 import { createTelegramTransport } from './notifications/telegram.ts';
+import { expireUpdateWindows } from './ota/window.ts';
 import { cleanupRateLimits } from './rateLimit/cleanup.ts';
 import { createWebhookSender } from './webhooks/sender.ts';
 import { dailyRunner, runCleanup } from './worker/cleanup.ts';
@@ -51,6 +52,7 @@ await Promise.all([
     intervalMs: OFFLINE_CHECK_INTERVAL_MS,
     tick: async () => {
       await step('offline check', () => checkOffline(monitorDeps));
+      await step('OTA deadlines', () => expireUpdateWindows(monitorDeps));
       await step('OFF alerts', () => queueDueOffAlerts(monitorDeps));
     },
     signal: controller.signal,

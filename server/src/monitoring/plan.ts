@@ -21,17 +21,21 @@ export type OpenOutage = {
 
 export type CheckInFacts = { bootId: string; seq: number; resetReason: ResetReason };
 
+export type CloseOutageEvent = {
+  type: 'CLOSE_OUTAGE';
+  outageId: string;
+  cause: OutageCause;
+  kind: OutageKind;
+  notify: 'RECOVERY' | 'SUMMARY';
+};
+
 export type CheckInEvent =
-  | {
-      type: 'CLOSE_OUTAGE';
-      outageId: string;
-      cause: OutageCause;
-      kind: OutageKind;
-      notify: 'RECOVERY' | 'SUMMARY';
-    }
+  | CloseOutageEvent
   | { type: 'LATE_OUTAGE'; startedAt: Date; cause: OutageCause; kind: OutageKind }
   | { type: 'POWER_BLIP'; startedAt: Date; kind: OutageKind }
   | { type: 'DISCARD_OUTAGE'; outageId: string };
+
+export type UpdateWindow = 'OPEN' | 'NONE';
 
 export type CheckInPlan =
   | { action: 'DUPLICATE' }
@@ -44,6 +48,21 @@ function gapStart(start: Date, now: Date): Date {
 function insidePause(device: DeviceSnapshot, startedAt: Date, now: Date): boolean {
   const until = device.networkPauseUntil;
   return until !== null && startedAt < until && now <= until;
+}
+
+export function closeEventFor(
+  open: OpenOutage,
+  now: Date,
+  shortOutageThresholdS: number,
+  cause: OutageCause,
+): CloseOutageEvent {
+  return {
+    type: 'CLOSE_OUTAGE',
+    outageId: open.id,
+    cause,
+    kind: classifyKind(gapStart(open.startedAt, now), now, shortOutageThresholdS),
+    notify: open.offAlertQueuedAt ? 'RECOVERY' : 'SUMMARY',
+  };
 }
 
 function planOnline(device: DeviceSnapshot, checkIn: CheckInFacts, now: Date): CheckInPlan {
@@ -85,16 +104,7 @@ function planOffline(
   if (cause === 'NETWORK' && !open.offAlertQueuedAt && insidePause(device, open.startedAt, now)) {
     return { ...recovered, event: { type: 'DISCARD_OUTAGE', outageId: open.id } };
   }
-  return {
-    ...recovered,
-    event: {
-      type: 'CLOSE_OUTAGE',
-      outageId: open.id,
-      cause,
-      kind: classifyKind(gapStart(open.startedAt, now), now, device.shortOutageThresholdS),
-      notify: open.offAlertQueuedAt ? 'RECOVERY' : 'SUMMARY',
-    },
-  };
+  return { ...recovered, event: closeEventFor(open, now, device.shortOutageThresholdS, cause) };
 }
 
 export function planCheckIn(
@@ -102,6 +112,7 @@ export function planCheckIn(
   open: OpenOutage | null,
   checkIn: CheckInFacts,
   now: Date,
+  update: UpdateWindow,
 ): CheckInPlan {
   if (isDuplicate(device, checkIn)) return { action: 'DUPLICATE' };
   switch (device.state) {
@@ -112,6 +123,8 @@ export function planCheckIn(
     case 'OFFLINE':
       return planOffline(device, open, checkIn, now);
     case 'UPDATING':
-      return { action: 'ACCEPT', state: 'UPDATING', stateSince: device.stateSince, event: null };
+      return update === 'OPEN'
+        ? { action: 'ACCEPT', state: 'UPDATING', stateSince: device.stateSince, event: null }
+        : { action: 'ACCEPT', state: 'ONLINE', stateSince: now, event: null };
   }
 }

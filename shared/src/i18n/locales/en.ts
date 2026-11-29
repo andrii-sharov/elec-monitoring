@@ -74,6 +74,10 @@ export const en = {
       title: '🔴 <b>{{name}}</b> — device stopped checking in',
       body: 'Last signal: {{time}}',
     },
+    updateTimeout: {
+      title: '🟠 <b>{{name}}</b> — firmware update didn’t finish',
+      body: 'No result by {{time}}. The device counts as offline until it checks in.',
+    },
     recovery: {
       title: '🟢 <b>{{name}}</b> — device is back online',
       body: 'Offline for {{duration}} ({{range}})',

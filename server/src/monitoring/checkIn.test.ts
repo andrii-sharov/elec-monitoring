@@ -153,3 +153,21 @@ test('closing an outage with a clock behind its start keeps the outage valid', a
   const [closed] = await outages();
   expect(closed).toMatchObject({ id: outageId, startedAt: T, endedAt: T, durationS: 0 });
 });
+
+test('UPDATING without an installing attempt goes ONLINE with no event', async () => {
+  await online();
+  await t.db
+    .update(device)
+    .set({ state: 'UPDATING', offlineAt: null })
+    .where(eq(device.id, deviceId));
+  clock.advance(20_000);
+  await send(checkIn({ seq: 2 }));
+  const later = new Date(T.getTime() + 20_000);
+  expect(await row()).toMatchObject({
+    state: 'ONLINE',
+    stateSince: later,
+    offlineAt: new Date(later.getTime() + 40_000),
+  });
+  expect(await outages()).toEqual([]);
+  expect(queue.calls).toEqual([]);
+});

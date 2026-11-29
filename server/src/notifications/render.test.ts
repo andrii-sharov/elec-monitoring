@@ -36,6 +36,13 @@ describe('renderDeliveryText', () => {
     ).toBe('🔴 <b>Home</b> — device stopped checking in\nLast signal: 21 Nov 18:42');
   });
 
+  test('offline at a missed update deadline', () => {
+    const item = outage({ ota_attempt_id: 'a1' });
+    expect(renderDeliveryText(i18n, { ...base, payload: payload('device.offline', item) })).toBe(
+      '🟠 <b>Home</b> — firmware update didn’t finish\nNo result by 21 Nov 18:42. The device counts as offline until it checks in.',
+    );
+  });
+
   test('recovery after an OFF alert with a power cause', () => {
     const item = outage({
       ended_at: '2026-11-21T18:57:00.000Z',

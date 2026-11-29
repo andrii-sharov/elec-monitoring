@@ -390,13 +390,17 @@ firmware releases.
    so the reboot does not register as a power blip.
 5. If no result arrives by the deadline, the device goes `OFFLINE`, the
    user receives an update-specific notification, and unplanned downtime
-   starts at the deadline. The alert is due immediately: the short-outage
-   threshold and the network pause do not delay it. Webhooks keep
-   `device.offline` and mark the update with `outage.ota_attempt_id`.
-   Telegram uses the `telegram.updateTimeout.*` text. A late result can record the outcome and close
-   the matching outage without removing the recorded downtime or changing
-   a newer attempt. A normal `BOOT` or `PING` after expiry can also restore
-   contact if the result is unavailable.
+   starts at the deadline. The worker expires the window before it queues
+   OFF alerts, so the alert goes out in the same run. The alert is due
+   immediately: the short-outage threshold and the network pause do not
+   delay it. Webhooks keep `device.offline` and mark the update with
+   `outage.ota_attempt_id`. Telegram uses the `telegram.updateTimeout.*`
+   text (see Message texts in §7). A late result can record the outcome
+   and close the matching outage without removing the recorded downtime or
+   changing a newer attempt. A normal `BOOT` or `PING` after expiry can
+   also restore contact if the result is unavailable: the check-in first
+   expires the window, then closes the outage (cause `UNKNOWN`) with one
+   summary. While the window is open, a check-in keeps `UPDATING`.
 
 ### Adding a device (user flow)
 
@@ -697,6 +701,9 @@ Offline for 2 h 15 min (18:42 → 20:57) · suspected power outage
 Device restarted · 25 s between check-ins
 ```
 
+- A missed OTA deadline sends `🟠 Home — firmware update didn’t finish`
+  with `No result by 21 Nov 18:52. The device counts as offline until it
+  checks in.` instead of the 🔴 message.
 - A completed interruption with no OFF alert sends a summary instead:
   `🟠 Home — device was out of contact`, with the same body as the 🟢
   message. A `LONG` power blip drops "short" from its title.

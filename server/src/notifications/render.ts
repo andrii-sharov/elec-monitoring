@@ -32,9 +32,10 @@ export function renderDeliveryText(i18n: i18n, input: RenderInput): string {
   const duration = formatDuration(outage.duration_s ?? 0, (key, o) => t(key, o));
 
   if (payload.event === 'device.offline') {
+    const text = outage.ota_attempt_id ? 'telegram.updateTimeout' : 'telegram.offline';
     return [
-      t('telegram.offline.title', { name }),
-      t('telegram.offline.body', { time: formatMoment(started, language, timezone) }),
+      t(`${text}.title`, { name }),
+      t(`${text}.body`, { time: formatMoment(started, language, timezone) }),
     ].join('\n');
   }
 

@@ -111,7 +111,7 @@ async function expire(id: string) {
   const current = await readDevice();
   const row = await readAttempt(id);
   return t.db.transaction((tx) =>
-    expireAttempt(tx, deps(), { device: current, attempt: row, now: clock.now() }),
+    expireAttempt(tx, { device: current, attempt: row, now: clock.now() }),
   );
 }
 
@@ -339,6 +339,41 @@ describe('TIMED_OUT without an outcome', () => {
     expect((await outages())[0]!.endedAt).toEqual(closedAt);
     expect((await readAttempt(id)).outcome).toBe('SUCCEEDED');
     expect(await readDevice()).toEqual(before);
+  });
+});
+
+describe('a late result while a different outage is open', () => {
+  test.each([
+    ['an ordinary outage', () => Promise.resolve(null)],
+    [
+      'another attempt’s outage',
+      () =>
+        attempt({
+          status: 'TIMED_OUT',
+          startedAt: at(-3600),
+          windowEndsAt: at(-3000),
+          outcome: 'FAILED',
+          runningVersion: '2.1.0',
+          finishedAt: at(-2900),
+        }),
+    ],
+  ])('with %s only fills the outcome', async (_, owner) => {
+    const otaAttemptId = await owner();
+    const id = await attempt({ status: 'TIMED_OUT', startedAt: at(-900), windowEndsAt: at(-300) });
+    await setDevice({ state: 'OFFLINE', stateSince: at(-200), offlineAt: null });
+    await t.db.insert(outage).values({
+      deviceId,
+      type: 'OUTAGE',
+      startedAt: at(-240),
+      otaAttemptId,
+      offAlertDueAt: at(-200),
+    });
+    const [deviceBefore, outagesBefore] = [await readDevice(), await outages()];
+    await result(id);
+    expect(await readAttempt(id)).toMatchObject({ status: 'TIMED_OUT', outcome: 'SUCCEEDED' });
+    expect(await outages()).toEqual(outagesBefore);
+    expect(await readDevice()).toEqual(deviceBefore);
+    expect(queue.calls).toEqual([]);
   });
 });
 

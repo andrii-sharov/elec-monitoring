@@ -785,6 +785,10 @@ Each query states the index it relies on.
 - **Worker locks.** The worker uses `for update skip locked`, so it skips
   devices a check-in is processing right now and picks them up on the next
   run. After taking the lock it re-checks the condition.
+- **OTA path.** Each worker run expires OTA windows (batches of 100, one
+  transaction per attempt that locks the device with `skip locked`)
+  before it queues due OFF alerts, so a timeout alert goes out in the same
+  run.
 - **Short transactions.** No HTTP, Telegram or Resend calls inside a
   transaction. The delivery worker claims a batch in a short transaction
   (`attempts + 1`, `next_attempt_at = now() + 2 min` as a lease), commits,

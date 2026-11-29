@@ -205,8 +205,11 @@ Processing (one transaction, device row locked):
 
 1. Same `boot_id` and `seq` ≤ last seen → duplicate. `204`, no state
    change, `last_seen_at` not advanced.
-2. Apply OTA deadline rules (PROJECT_V2 §4). While `UPDATING`, a check-in
-   does not end the state.
+2. Apply OTA deadline rules (PROJECT_V2 §4) while `UPDATING`. With an
+   open window the state stays `UPDATING`. With a passed window the
+   attempt becomes `TIMED_OUT` and an outage opens at the deadline, then
+   the check-in recovers as from `OFFLINE` (cause `UNKNOWN`, one summary).
+   With no `INSTALLING` attempt the device goes `ONLINE` with no event.
 3. `PENDING` → `ONLINE` silently.
 4. `OFFLINE` → `ONLINE`. Close the open outage, classify cause and kind,
    queue the recovery notification.
@@ -231,7 +234,8 @@ offline:
   accepted.
 - A malformed shape is still `400`. At most 32 Wi-Fi events per request.
 
-While `UPDATING`, a check-in updates the live fields and keeps the state.
+While `UPDATING` with an open OTA window, a check-in updates the live fields
+and keeps the state.
 
 A `settings_version` equal to the current settings version marks it
 applied, like `POST /api/v1/device/settings/applied`. An older, already
@@ -1304,7 +1308,8 @@ has operations.
 See [PROJECT_V2.md §7](PROJECT_V2.md#webhooks). Payload `device`,
 `outage` and enum values use the same shapes and `UPPER_CASE` values as
 the REST API above. `device.power_blip` sends the outage object with
-`type: "POWER_BLIP"`.
+`type: "POWER_BLIP"`. A `device.offline` whose `outage.ota_attempt_id` is
+set reports a missed OTA deadline: the outage starts at the deadline.
 
 Every request is a `POST` with these headers:
 

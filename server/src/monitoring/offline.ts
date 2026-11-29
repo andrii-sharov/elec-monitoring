@@ -14,7 +14,7 @@ export type MonitorDeps = {
 };
 
 export const OFFLINE_BATCH = 100;
-const MAX_BATCHES_PER_CALL = 10;
+export const MAX_BATCHES_PER_CALL = 10;
 
 async function flipBatch(deps: MonitorDeps): Promise<{ selected: number; flipped: number }> {
   return deps.db.transaction(async (tx) => {

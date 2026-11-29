@@ -5,8 +5,9 @@ import { device, deviceBoot, firmwareUpdateAttempt, outage } from '../db/schema/
 import type { DeviceRow } from '../devices/access.ts';
 import { appliedSettingsChanges } from '../devices/settings.ts';
 import type { AppDeps } from '../http/app.ts';
-import type { NotificationQueue } from '../notifications/queue.ts';
+import { applyUpdateDeadline } from '../ota/window.ts';
 import { storeWifiReport, type WifiReport } from './diagnostics.ts';
+import { closeOutage } from './outages.ts';
 import { planCheckIn, type CheckInEvent } from './plan.ts';
 import { offlineDeadline } from './rules.ts';
 
@@ -31,25 +32,6 @@ export type CheckInReply = {
 };
 
 type Deps = Pick<AppDeps, 'db' | 'clock' | 'logger' | 'notifications'>;
-
-export async function closeOutage(
-  notifications: NotificationQueue,
-  tx: Tx,
-  deviceId: string,
-  open: { startedAt: Date } | undefined,
-  event: Extract<CheckInEvent, { type: 'CLOSE_OUTAGE' }>,
-  now: Date,
-): Promise<void> {
-  const startedAt = open?.startedAt ?? now;
-  const endedAt = startedAt.getTime() > now.getTime() ? startedAt : now;
-  await tx
-    .update(outage)
-    .set({ endedAt, cause: event.cause, kind: event.kind })
-    .where(eq(outage.id, event.outageId));
-  const closed = { deviceId, outageId: event.outageId };
-  if (event.notify === 'RECOVERY') await notifications.recovery(tx, closed);
-  else await notifications.summary(tx, closed);
-}
 
 async function persistEvent(
   deps: Deps,
@@ -124,13 +106,22 @@ export async function recordCheckIn(
       settingsVersion: current.settingsVersion,
       updateQueued: queued !== undefined,
     });
-    const [open] = await tx
+    const [locked] = await tx
       .select()
       .from(outage)
       .where(and(eq(outage.deviceId, deviceId), isNull(outage.endedAt)))
       .for('update');
+    const deadline =
+      current.state === 'UPDATING' ? await applyUpdateDeadline(tx, current, now) : null;
+    const open = deadline?.open ?? locked;
 
-    const plan = planCheckIn(current, open ?? null, checkIn, now);
+    const plan = planCheckIn(
+      deadline?.device ?? current,
+      open ?? null,
+      checkIn,
+      now,
+      deadline?.update ?? 'NONE',
+    );
     if (plan.action === 'DUPLICATE') {
       await storeWifi(deps, tx, deviceId, checkIn, now);
       return reply('DUPLICATE');

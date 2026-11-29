@@ -35,11 +35,15 @@ const openOutage = (
 
 describe('duplicates', () => {
   test('same boot and equal seq is a duplicate', () => {
-    expect(planCheckIn(device(), null, sameBoot(5), at(30))).toEqual({ action: 'DUPLICATE' });
+    expect(planCheckIn(device(), null, sameBoot(5), at(30), 'NONE')).toEqual({
+      action: 'DUPLICATE',
+    });
   });
 
   test('same boot and lower seq is a duplicate', () => {
-    expect(planCheckIn(device(), null, sameBoot(4), at(30))).toEqual({ action: 'DUPLICATE' });
+    expect(planCheckIn(device(), null, sameBoot(4), at(30), 'NONE')).toEqual({
+      action: 'DUPLICATE',
+    });
   });
 });
 
@@ -51,7 +55,7 @@ test('PENDING goes ONLINE silently', () => {
     bootId: null,
     seq: null,
   });
-  expect(planCheckIn(pending, null, newBoot('POWER_ON'), at(5))).toEqual({
+  expect(planCheckIn(pending, null, newBoot('POWER_ON'), at(5), 'NONE')).toEqual({
     action: 'ACCEPT',
     state: 'ONLINE',
     stateSince: at(5),
@@ -61,7 +65,7 @@ test('PENDING goes ONLINE silently', () => {
 
 describe('ONLINE', () => {
   test('a regular ping changes nothing', () => {
-    expect(planCheckIn(device(), null, sameBoot(), at(30))).toEqual({
+    expect(planCheckIn(device(), null, sameBoot(), at(30), 'NONE')).toEqual({
       action: 'ACCEPT',
       state: 'ONLINE',
       stateSince: STATE_SINCE,
@@ -70,7 +74,7 @@ describe('ONLINE', () => {
   });
 
   test.each<ResetReason>(['POWER_ON', 'BROWNOUT'])('a new %s boot is a power blip', (reason) => {
-    expect(planCheckIn(device(), null, newBoot(reason), at(25))).toEqual({
+    expect(planCheckIn(device(), null, newBoot(reason), at(25), 'NONE')).toEqual({
       action: 'ACCEPT',
       state: 'ONLINE',
       stateSince: STATE_SINCE,
@@ -81,7 +85,7 @@ describe('ONLINE', () => {
   test.each<ResetReason>(['SOFTWARE', 'WATCHDOG', 'PANIC', 'UNKNOWN'])(
     'a new %s boot is not a power blip',
     (reason) => {
-      const plan = planCheckIn(device(), null, newBoot(reason), at(25));
+      const plan = planCheckIn(device(), null, newBoot(reason), at(25), 'NONE');
       expect(plan).toMatchObject({ action: 'ACCEPT', state: 'ONLINE', event: null });
     },
   );
@@ -92,12 +96,13 @@ describe('ONLINE', () => {
       null,
       newBoot('POWER_ON'),
       at(25),
+      'NONE',
     );
     expect(plan).toMatchObject({ action: 'ACCEPT', event: null });
   });
 
   test('contact after the offline deadline records a late outage', () => {
-    expect(planCheckIn(device(), null, sameBoot(), at(150))).toEqual({
+    expect(planCheckIn(device(), null, sameBoot(), at(150), 'NONE')).toEqual({
       action: 'ACCEPT',
       state: 'ONLINE',
       stateSince: at(150),
@@ -106,19 +111,19 @@ describe('ONLINE', () => {
   });
 
   test('a late power boot is a LONG POWER outage, not a blip', () => {
-    expect(planCheckIn(device(), null, newBoot('POWER_ON'), at(200))).toMatchObject({
+    expect(planCheckIn(device(), null, newBoot('POWER_ON'), at(200), 'NONE')).toMatchObject({
       event: { type: 'LATE_OUTAGE', startedAt: T, cause: 'POWER', kind: 'LONG' },
     });
   });
 
   test('contact exactly at the deadline is late', () => {
-    expect(planCheckIn(device(), null, sameBoot(), at(120))).toMatchObject({
+    expect(planCheckIn(device(), null, sameBoot(), at(120), 'NONE')).toMatchObject({
       event: { type: 'LATE_OUTAGE' },
     });
   });
 
   test('a clock behind last seen gives a zero gap', () => {
-    const plan = planCheckIn(device(), null, newBoot('POWER_ON'), at(-5));
+    const plan = planCheckIn(device(), null, newBoot('POWER_ON'), at(-5), 'NONE');
     expect(plan).toMatchObject({ event: { type: 'POWER_BLIP', kind: 'SHORT' } });
   });
 });
@@ -127,7 +132,7 @@ describe('OFFLINE', () => {
   const offline = device({ state: 'OFFLINE', offlineAt: null });
 
   test('recovery after a queued OFF alert closes the outage with RECOVERY', () => {
-    expect(planCheckIn(offline, openOutage(at(120)), sameBoot(), at(300))).toEqual({
+    expect(planCheckIn(offline, openOutage(at(120)), sameBoot(), at(300), 'NONE')).toEqual({
       action: 'ACCEPT',
       state: 'ONLINE',
       stateSince: at(300),
@@ -142,36 +147,42 @@ describe('OFFLINE', () => {
   });
 
   test('recovery without an OFF alert sends a SUMMARY', () => {
-    expect(planCheckIn(offline, openOutage(null), sameBoot(), at(300))).toMatchObject({
+    expect(planCheckIn(offline, openOutage(null), sameBoot(), at(300), 'NONE')).toMatchObject({
       event: { type: 'CLOSE_OUTAGE', notify: 'SUMMARY' },
     });
   });
 
   test('a new power boot is a POWER cause', () => {
-    expect(planCheckIn(offline, openOutage(null), newBoot('POWER_ON'), at(300))).toMatchObject({
+    expect(
+      planCheckIn(offline, openOutage(null), newBoot('POWER_ON'), at(300), 'NONE'),
+    ).toMatchObject({
       event: { cause: 'POWER' },
     });
   });
 
   test('a new software boot is an UNKNOWN cause', () => {
-    expect(planCheckIn(offline, openOutage(null), newBoot('SOFTWARE'), at(300))).toMatchObject({
+    expect(
+      planCheckIn(offline, openOutage(null), newBoot('SOFTWARE'), at(300), 'NONE'),
+    ).toMatchObject({
       event: { cause: 'UNKNOWN' },
     });
   });
 
   test('an outage opened at a missed OTA deadline closes as UNKNOWN', () => {
-    expect(planCheckIn(offline, openOutage(null, 'a1'), sameBoot(), at(300))).toMatchObject({
-      event: { type: 'CLOSE_OUTAGE', cause: 'UNKNOWN', notify: 'SUMMARY' },
-    });
+    expect(planCheckIn(offline, openOutage(null, 'a1'), sameBoot(), at(300), 'NONE')).toMatchObject(
+      {
+        event: { type: 'CLOSE_OUTAGE', cause: 'UNKNOWN', notify: 'SUMMARY' },
+      },
+    );
   });
 
   test('the network pause does not drop an OTA deadline outage', () => {
-    const plan = planCheckIn(paused(), openOutage(null, 'a1'), sameBoot(), at(180));
+    const plan = planCheckIn(paused(), openOutage(null, 'a1'), sameBoot(), at(180), 'NONE');
     expect(plan).toMatchObject({ event: { type: 'CLOSE_OUTAGE', cause: 'UNKNOWN' } });
   });
 
   test('no open outage just goes ONLINE', () => {
-    expect(planCheckIn(offline, null, sameBoot(), at(300))).toEqual({
+    expect(planCheckIn(offline, null, sameBoot(), at(300), 'NONE')).toEqual({
       action: 'ACCEPT',
       state: 'ONLINE',
       stateSince: at(300),
@@ -180,13 +191,41 @@ describe('OFFLINE', () => {
   });
 });
 
-test('UPDATING stays UPDATING with no event', () => {
+describe('UPDATING', () => {
   const updating = device({ state: 'UPDATING', offlineAt: null });
-  expect(planCheckIn(updating, null, newBoot('POWER_ON'), at(25))).toEqual({
-    action: 'ACCEPT',
-    state: 'UPDATING',
-    stateSince: STATE_SINCE,
-    event: null,
+
+  test('boot while updating keeps state', () => {
+    expect(planCheckIn(updating, null, newBoot('POWER_ON'), at(25), 'OPEN')).toEqual({
+      action: 'ACCEPT',
+      state: 'UPDATING',
+      stateSince: STATE_SINCE,
+      event: null,
+    });
+  });
+
+  test('without an installing attempt it goes ONLINE with no event', () => {
+    expect(planCheckIn(updating, null, sameBoot(), at(25), 'NONE')).toEqual({
+      action: 'ACCEPT',
+      state: 'ONLINE',
+      stateSince: at(25),
+      event: null,
+    });
+  });
+
+  test('after expiry an OTA outage with the same boot closes as UNKNOWN', () => {
+    const offline = device({ state: 'OFFLINE', offlineAt: null });
+    expect(planCheckIn(offline, openOutage(at(60), 'a1'), sameBoot(), at(300), 'NONE')).toEqual({
+      action: 'ACCEPT',
+      state: 'ONLINE',
+      stateSince: at(300),
+      event: {
+        type: 'CLOSE_OUTAGE',
+        outageId: 'o1',
+        cause: 'UNKNOWN',
+        kind: 'LONG',
+        notify: 'RECOVERY',
+      },
+    });
   });
 });
 
@@ -200,7 +239,7 @@ const paused = (overrides: Partial<DeviceSnapshot> = {}) =>
 
 describe('planned network pause', () => {
   test('the same boot drops a gap that started during the pause', () => {
-    expect(planCheckIn(paused(), openOutage(null), sameBoot(), at(180))).toEqual({
+    expect(planCheckIn(paused(), openOutage(null), sameBoot(), at(180), 'NONE')).toEqual({
       action: 'ACCEPT',
       state: 'ONLINE',
       stateSince: at(180),
@@ -209,12 +248,12 @@ describe('planned network pause', () => {
   });
 
   test('a power reset during the pause is still recorded', () => {
-    const plan = planCheckIn(paused(), openOutage(null), newBoot('POWER_ON'), at(180));
+    const plan = planCheckIn(paused(), openOutage(null), newBoot('POWER_ON'), at(180), 'NONE');
     expect(plan).toMatchObject({ event: { type: 'CLOSE_OUTAGE', cause: 'POWER' } });
   });
 
   test('an OFF alert already queued keeps the outage and its recovery', () => {
-    const plan = planCheckIn(paused(), openOutage(at(60)), sameBoot(), at(180));
+    const plan = planCheckIn(paused(), openOutage(at(60)), sameBoot(), at(180), 'NONE');
     expect(plan).toMatchObject({
       event: { type: 'CLOSE_OUTAGE', cause: 'NETWORK', notify: 'RECOVERY' },
     });
@@ -226,6 +265,7 @@ describe('planned network pause', () => {
       openOutage(null),
       sameBoot(),
       at(180),
+      'NONE',
     );
     expect(plan).toMatchObject({ event: { type: 'CLOSE_OUTAGE', cause: 'NETWORK' } });
   });
@@ -236,13 +276,14 @@ describe('planned network pause', () => {
       openOutage(null),
       sameBoot(),
       at(180),
+      'NONE',
     );
     expect(plan).toMatchObject({ event: { type: 'CLOSE_OUTAGE', cause: 'NETWORK' } });
   });
 
   test('a late gap with the same boot during the pause records nothing', () => {
     const online = device({ offlineAt: at(40), networkPauseUntil: at(900) });
-    expect(planCheckIn(online, null, sameBoot(), at(180))).toEqual({
+    expect(planCheckIn(online, null, sameBoot(), at(180), 'NONE')).toEqual({
       action: 'ACCEPT',
       state: 'ONLINE',
       stateSince: STATE_SINCE,
