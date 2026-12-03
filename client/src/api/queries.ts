@@ -22,11 +22,13 @@ import {
   getMe,
   getMembers,
   getOutages,
+  getPublicStatus,
   getStats,
   installFirmware,
   type OutageRange,
   type OutageSource,
 } from './endpoints.ts';
+import { isApiError } from './errors.ts';
 import { containsToday, type Range } from '@/lib/period';
 import { useSession } from './session.tsx';
 
@@ -43,6 +45,7 @@ export const queryKeys = {
   members: (id: string) => ['members', id],
   invites: (id: string) => ['invites', id],
   invitePreview: (token: string) => ['invitePreview', token],
+  publicStatus: (token: string) => ['publicStatus', token],
 } as const;
 
 export const pollMs = { devices: 30_000, device: 15_000, public: 30_000 } as const;
@@ -182,6 +185,17 @@ export function useInvitePreview(token: string | null) {
     queryKey: queryKeys.invitePreview(token ?? ''),
     queryFn: () => getInvitePreview(api, token!),
     enabled: token !== null,
+  });
+}
+
+export function usePublicStatus(token: string) {
+  const { api } = useSession();
+  return useQuery({
+    queryKey: queryKeys.publicStatus(token),
+    queryFn: () => getPublicStatus(api, token),
+    refetchInterval: (query) => (isApiError(query.state.error, 'expired') ? false : pollMs.public),
+    retry: (failures, error) =>
+      !isApiError(error, 'expired') && !isApiError(error, 'rate_limited') && failures < 3,
   });
 }
 

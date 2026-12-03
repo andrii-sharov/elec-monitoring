@@ -31,6 +31,7 @@ import {
   networkPauseSchema,
   pairingCodeSchema,
   publicOutagesPageSchema,
+  publicStatusSchema,
   putChannelIdsSchema,
   putDeviceIdsSchema,
   resetBodySchema,
@@ -321,6 +322,12 @@ export function createInvite(
 export function revokeInvite(api: ApiClient, id: string, inviteId: string) {
   return api.request(`${device(id)}/invites/${encodeURIComponent(inviteId)}`, {
     method: 'DELETE',
+  });
+}
+
+export function getPublicStatus(api: ApiClient, token: string) {
+  return api.request(`/api/v1/public/${encodeURIComponent(token)}`, {
+    schema: publicStatusSchema,
   });
 }
 

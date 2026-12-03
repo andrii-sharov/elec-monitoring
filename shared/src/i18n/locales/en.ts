@@ -1042,6 +1042,14 @@ export const en = {
       wrongAccountBody: "This invite is for {{email}}. You're signed in as {{current}}.",
       signOut: 'Sign out',
     },
+    publicPage: {
+      goneTitle: 'This link no longer works',
+      goneBody: 'The link has expired or the owner turned it off. Ask them for a new one.',
+      history: 'History',
+      people: 'People',
+      roles: { OWNER: 'Owner', VIEWER: 'Viewer' },
+      cta: 'Monitor your own power',
+    },
     verify: {
       banner: 'Open the link in your email to confirm your address.',
       resend: 'Resend email',

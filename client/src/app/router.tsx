@@ -13,6 +13,7 @@ import { SignupPage } from '@/pages/auth/SignupPage';
 import { VerifyEmailPage } from '@/pages/auth/VerifyEmailPage';
 import { FlashPage } from '@/pages/firmware/FlashPage';
 import { InvitePage } from '@/pages/invite/InvitePage';
+import { PublicStatusPage } from '@/pages/public/PublicStatusPage';
 import { NotificationsPage } from '@/pages/notifications/NotificationsPage';
 import { WebhookGuidePage } from '@/pages/notifications/WebhookGuidePage';
 import { NotFound } from '@/pages/NotFound';
@@ -37,6 +38,7 @@ export const routes: RouteObject[] = [
       { index: true, Component: HomeRoute },
       { path: 'verify-email', Component: VerifyEmailPage },
       { path: 'invite', Component: InvitePage },
+      { path: 's/:token', Component: PublicStatusPage },
       { path: 'reset-password', Component: ResetPasswordPage },
       { path: 'auth/google', Component: GoogleCallbackPage },
       {
