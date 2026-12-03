@@ -482,11 +482,11 @@ translation.
 **Spec:** P §6 Public status links · P §9 Public status page ·
 A §4 Public status links · D §4 `public_link`.
 
-- [ ] Links per device with a level: state · state + history · state +
+- [x] Links per device with a level: state · state + history · state +
       history + people; random token stored hashed; revoke; optional expiry
-- [ ] Public page without sign-in, `noindex`, rate limited per IP; never
+- [x] Public page without sign-in, `noindex`, rate limited per IP; never
       shows emails, phones, settings, telemetry or the device ID
-- [ ] Owner sees a warning when choosing the level with people
+- [x] Owner sees a warning when choosing the level with people
 
 **Done when:** tests cover each level's response shape, revoked and
 expired links, and the rate limit. 👤 Open a link in a private window at

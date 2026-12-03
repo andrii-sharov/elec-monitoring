@@ -593,7 +593,7 @@ power blip.
   the link and make a new one.
 - Levels:
   - **State:** name, state, how long, last update.
-  - **State + history:** adds the 7-day power strip and the History tab
+  - **State + history:** adds the 7-day power strip and the History section
     (period selector, timeline, grid, table), read-only. There is no Stats
     tab: stats need a timezone the visitor doesn't have.
   - **State + history + people:** adds the owner and viewers, with name and
@@ -608,6 +608,9 @@ power blip.
   later. Revoking deletes the link; a revoked, expired or unknown link all
   show "link no longer works".
 - At most 10 unexpired links per device. Only the owner manages links.
+- Owner UI: a **Public links** section in the device's Members tab, shown
+  only to the owner. The create dialog defaults to level State and expiry
+  Never.
 - The page is `noindex`, sends no `Referer`, and is rate limited per IP.
 
 ## 7. Notifications
@@ -823,12 +826,13 @@ Pages:
 - **Public status** (`/s/:token`, public, no app header) — brand mark
   linking to `/`, language switcher, the name as `h1` with the status mark,
   then the power card. Level `HISTORY` adds the 7-day power strip and the
-  History tab, `PEOPLE` adds a list of names with roles. The footer links to
+  History section, `PEOPLE` adds a list of names with roles. The footer links to
   `/` ("Monitor your own power"). Times use the browser timezone. The page
   polls every 30 s (history too, while the range contains today). A
   `410` shows "This link no longer works"; a `429` shows the error with
   Retry. If the owner lowers the level while the page is open, the history
-  disappears on the next poll. The page sets `noindex` and
+  disappears on the next poll. At level State the page makes no outages
+  request. The page sets `noindex` and
   `referrer: no-referrer`, and Vercel sends the same as headers.
 - **Landing** (`/`, public) — signed-out visitors see what the product
   does: hero with the promo animation, how setup works, the outage

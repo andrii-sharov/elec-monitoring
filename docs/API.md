@@ -50,22 +50,22 @@ Validation errors add `details`:
 }
 ```
 
-| HTTP | `code`                  | When                                                                              |
-| ---- | ----------------------- | --------------------------------------------------------------------------------- |
-| 400  | `validation_error`      | Body, query or path fails the schema                                              |
-| 400  | `url_not_allowed`       | A webhook URL that is not public `https` (see Notification channels)              |
-| 401  | `unauthorized`          | Missing, invalid or expired token                                                 |
-| 403  | `forbidden`             | Authenticated, but the role does not allow it (e.g. viewer edits settings)        |
-| 401  | `invalid_credentials`   | Log in with a wrong email or password (the same answer for both)                  |
-| 403  | `invalid_credentials`   | A signed-in user's password re-check fails (change password, delete account)      |
-| 403  | `reauth_required`       | Google-only account deletes itself more than 5 min after sign-in                  |
-| 403  | `not_verified`          | Account without a verified email or phone creates a device                        |
-| 404  | `not_found`             | Missing, or the caller has no access (do not leak existence)                      |
-| 409  | `conflict`              | State does not allow the action (see each endpoint)                               |
-| 410  | `expired`               | Pairing code, invite or email link expired or used, or the OTA window passed      |
-| 416  | `range_not_satisfiable` | Firmware download `Range` outside the image, with `Content-Range: bytes */<size>` |
-| 429  | `rate_limited`          | Limit exceeded, with `Retry-After`                                                |
-| 500  | `internal`              | Unexpected error                                                                  |
+| HTTP | `code`                  | When                                                                                          |
+| ---- | ----------------------- | --------------------------------------------------------------------------------------------- |
+| 400  | `validation_error`      | Body, query or path fails the schema                                                          |
+| 400  | `url_not_allowed`       | A webhook URL that is not public `https` (see Notification channels)                          |
+| 401  | `unauthorized`          | Missing, invalid or expired token                                                             |
+| 403  | `forbidden`             | Authenticated, but the role does not allow it (e.g. viewer edits settings)                    |
+| 401  | `invalid_credentials`   | Log in with a wrong email or password (the same answer for both)                              |
+| 403  | `invalid_credentials`   | A signed-in user's password re-check fails (change password, delete account)                  |
+| 403  | `reauth_required`       | Google-only account deletes itself more than 5 min after sign-in                              |
+| 403  | `not_verified`          | Account without a verified email or phone creates a device or a public link                   |
+| 404  | `not_found`             | Missing, or the caller has no access (do not leak existence)                                  |
+| 409  | `conflict`              | State does not allow the action (see each endpoint)                                           |
+| 410  | `expired`               | Pairing code, invite, email or public link expired, used or revoked, or the OTA window passed |
+| 416  | `range_not_satisfiable` | Firmware download `Range` outside the image, with `Content-Range: bytes */<size>`             |
+| 429  | `rate_limited`          | Limit exceeded, with `Retry-After`                                                            |
+| 500  | `internal`              | Unexpected error                                                                              |
 
 ### Formats
 
