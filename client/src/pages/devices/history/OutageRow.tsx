@@ -1,4 +1,4 @@
-import type { OutageItem } from '@elec/shared/api';
+import type { HistoryOutage } from '@/lib/week';
 import { PlugZap, Zap } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -21,7 +21,7 @@ export function LiveDuration({ since }: { since: string }) {
   );
 }
 
-export function OutageRow({ outage, index }: { outage: OutageItem; index: number }) {
+export function OutageRow({ outage, index }: { outage: HistoryOutage; index: number }) {
   const { t } = useTranslation();
   const format = useFormatters();
   const open = outage.ended_at === null;

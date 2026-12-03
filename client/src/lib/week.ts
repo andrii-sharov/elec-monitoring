@@ -9,6 +9,8 @@ import {
   type LocalDate,
 } from '@elec/shared';
 
+export type HistoryOutage = Omit<OutageItem, 'ota_attempt_id'>;
+
 export { addDays, diffDays, localDate, weekdayOf, zonedTime, type LocalDate } from '@elec/shared';
 
 export type Slot = { start: number; end: number };
@@ -54,15 +56,16 @@ function overlap(a: Slot, b: Slot): number {
   return Math.max(0, Math.min(a.end, b.end) - Math.max(a.start, b.start));
 }
 
-export function outageSlot(outage: OutageItem, now: number): Slot {
+export function outageSlot(outage: HistoryOutage, now: number): Slot {
   const start = Date.parse(outage.started_at);
   const end = outage.ended_at === null ? now : Date.parse(outage.ended_at);
   return { start, end: Math.max(start, end) };
 }
 
-const isNetworkGap = (outage: OutageItem) => outage.type === 'OUTAGE' && outage.cause === 'NETWORK';
+const isNetworkGap = (outage: HistoryOutage) =>
+  outage.type === 'OUTAGE' && outage.cause === 'NETWORK';
 
-function gapSlots(outages: OutageItem[], now: number) {
+function gapSlots(outages: HistoryOutage[], now: number) {
   const gaps = outages.filter((outage) => outage.type === 'OUTAGE');
   return {
     off: gaps.filter((outage) => !isNetworkGap(outage)).map((o) => outageSlot(o, now)),
@@ -77,7 +80,7 @@ function coveredMs(slot: Slot, spans: Slot[]): number {
   );
 }
 
-export function hourCells(day: Day, outages: OutageItem[], now: number): HourCell[] {
+export function hourCells(day: Day, outages: HistoryOutage[], now: number): HourCell[] {
   const { off, network } = gapSlots(outages, now);
   const blips = outages
     .filter((outage) => outage.type === 'POWER_BLIP')
@@ -91,8 +94,8 @@ export function hourCells(day: Day, outages: OutageItem[], now: number): HourCel
   }));
 }
 
-export function groupByDay(days: Day[], outages: OutageItem[]): Map<LocalDate, OutageItem[]> {
-  const groups = new Map<LocalDate, OutageItem[]>();
+export function groupByDay(days: Day[], outages: HistoryOutage[]): Map<LocalDate, HistoryOutage[]> {
+  const groups = new Map<LocalDate, HistoryOutage[]>();
   const first = days[0];
   if (!first) return groups;
   for (const outage of outages) {
@@ -104,14 +107,14 @@ export function groupByDay(days: Day[], outages: OutageItem[]): Map<LocalDate, O
   return groups;
 }
 
-export function outagesIn(slot: Slot, outages: OutageItem[], now: number): OutageItem[] {
+export function outagesIn(slot: Slot, outages: HistoryOutage[], now: number): HistoryOutage[] {
   return outages.filter((outage) => {
     const span = outageSlot(outage, now);
     return span.start < slot.end && (span.end > slot.start || span.start >= slot.start);
   });
 }
 
-export function daySummary(day: Day, outages: OutageItem[], now: number): HourCell {
+export function daySummary(day: Day, outages: HistoryOutage[], now: number): HourCell {
   const { off, network } = gapSlots(outages, now);
   const blips = outages.filter(
     (outage) =>

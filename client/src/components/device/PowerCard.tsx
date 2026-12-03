@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Moment } from '@/components/Moment';
 import { useLiveDuration } from '@/components/StateDuration';
 import { useFormatters } from '@/lib/format';
-import { stateStart } from '@/lib/stateStart';
+import { stateStart, type PowerView } from '@/lib/stateStart';
 import { useStateChange } from '@/lib/useStateChange';
 import { cn } from '@/lib/utils';
 import { StatusDot } from './StatusMark';
@@ -22,7 +22,7 @@ const label: Record<Device['state'], string> = {
   UPDATING: 'text-status-pending',
 };
 
-function Headline({ device }: { device: Device }) {
+function Headline({ device }: { device: PowerView }) {
   const { t } = useTranslation();
   const duration = useLiveDuration(stateStart(device));
   if (device.state === 'PENDING' || device.state === 'UPDATING') {
@@ -39,7 +39,7 @@ function Headline({ device }: { device: Device }) {
   );
 }
 
-export function PowerCard({ device, className }: { device: Device; className?: string }) {
+export function PowerCard({ device, className }: { device: PowerView; className?: string }) {
   const { t } = useTranslation();
   const format = useFormatters();
   const changed = useStateChange(device.state, 400);

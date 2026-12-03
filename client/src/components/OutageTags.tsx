@@ -1,4 +1,4 @@
-import type { OutageItem } from '@elec/shared/api';
+import type { HistoryOutage } from '@/lib/week';
 import { CircleHelp, Hourglass, Timer, Unplug, WifiOff, Zap, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -55,7 +55,7 @@ export function OutageTags({
   showType = true,
   className,
 }: {
-  outage: OutageItem;
+  outage: HistoryOutage;
   showType?: boolean;
   className?: string;
 }) {

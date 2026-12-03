@@ -1,4 +1,4 @@
-import type { OutageItem } from '@elec/shared/api';
+import type { HistoryOutage } from './week';
 
 export type StripSegment = {
   kind: 'on' | 'outage' | 'blip' | 'unknown';
@@ -7,7 +7,7 @@ export type StripSegment = {
 };
 
 type PowerStripInput = {
-  outages: OutageItem[];
+  outages: HistoryOutage[];
   now: number;
   windowMs: number;
   complete: boolean;
@@ -15,7 +15,7 @@ type PowerStripInput = {
 
 type Interval = { kind: 'outage' | 'blip'; start: number; end: number };
 
-function toInterval(outage: OutageItem, now: number): Interval {
+function toInterval(outage: HistoryOutage, now: number): Interval {
   const start = Date.parse(outage.started_at);
   const end = outage.ended_at === null ? now : Date.parse(outage.ended_at);
   return {

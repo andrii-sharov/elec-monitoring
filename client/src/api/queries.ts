@@ -25,6 +25,7 @@ import {
   getStats,
   installFirmware,
   type OutageRange,
+  type OutageSource,
 } from './endpoints.ts';
 import { containsToday, type Range } from '@/lib/period';
 import { useSession } from './session.tsx';
@@ -33,8 +34,8 @@ export const queryKeys = {
   me: ['me'],
   devices: ['devices'],
   device: (id: string) => ['device', id],
-  outages: (id: string) => ['outages', id],
-  outageRange: (id: string, from: string, to: string) => ['outages', id, 'range', from, to],
+  outages: (key: string) => ['outages', key],
+  outageRange: (key: string, from: string, to: string) => ['outages', key, 'range', from, to],
   stats: (id: string, query: StatsQuery, timezone: string) => ['stats', id, timezone, query],
   channels: ['channels'],
   deviceChannels: (id: string) => ['deviceChannels', id],
@@ -44,7 +45,13 @@ export const queryKeys = {
   invitePreview: (token: string) => ['invitePreview', token],
 } as const;
 
-export const pollMs = { devices: 30_000, device: 15_000 } as const;
+export const pollMs = { devices: 30_000, device: 15_000, public: 30_000 } as const;
+
+export function sourceKey(source: OutageSource) {
+  return 'token' in source ? `public:${source.token}` : `device:${source.deviceId}`;
+}
+
+const outagePollMs = (source: OutageSource) => ('token' in source ? pollMs.public : pollMs.device);
 
 type Overrides<T> = Pick<
   UseQueryOptions<T, Error, T, QueryKey>,
@@ -75,33 +82,33 @@ export function useDevice(id: string, overrides: Overrides<Device> = {}) {
   });
 }
 
-export function useOutages(id: string) {
+export function useOutages(source: OutageSource) {
   const { api } = useSession();
   return useInfiniteQuery({
-    queryKey: queryKeys.outages(id),
-    queryFn: ({ pageParam }) => getOutages(api, id, pageParam),
+    queryKey: queryKeys.outages(sourceKey(source)),
+    queryFn: ({ pageParam }) => getOutages(api, source, pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next_cursor ?? undefined,
-    refetchInterval: pollMs.device,
+    refetchInterval: outagePollMs(source),
   });
 }
 
 export function useOutageRange(
-  id: string,
+  source: OutageSource,
   range: OutageRange,
   live: boolean,
   chunks: OutageRange[] = [range],
 ) {
   const { api } = useSession();
   return useQuery({
-    queryKey: queryKeys.outageRange(id, range.from, range.to),
+    queryKey: queryKeys.outageRange(sourceKey(source), range.from, range.to),
     queryFn: async () => {
-      const pages = await Promise.all(chunks.map((chunk) => getAllOutages(api, id, chunk)));
+      const pages = await Promise.all(chunks.map((chunk) => getAllOutages(api, source, chunk)));
       const unique = new Map(pages.flat().map((outage) => [outage.id, outage]));
       return [...unique.values()].toSorted((a, b) => b.started_at.localeCompare(a.started_at));
     },
     placeholderData: keepPreviousData,
-    refetchInterval: live ? pollMs.device : false,
+    refetchInterval: live ? outagePollMs(source) : false,
   });
 }
 

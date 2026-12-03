@@ -124,7 +124,7 @@ function DeviceSections({ device }: { device: Device }) {
         ))}
       </TabsList>
       <TabsPanel value="history">
-        <DeviceHistory deviceId={device.id} />
+        <DeviceHistory source={{ deviceId: device.id }} />
       </TabsPanel>
       <TabsPanel value="stats">
         <DeviceStats deviceId={device.id} />

@@ -1,12 +1,11 @@
-import type { OutageItem } from '@elec/shared/api';
 import { useTranslation } from 'react-i18next';
 import { useFormatters } from '@/lib/format';
-import { daySummary, type Day } from '@/lib/week';
+import { daySummary, type Day, type HistoryOutage } from '@/lib/week';
 import { GridCell } from './GridCell';
 
 type Props = {
   days: Day[];
-  outages: OutageItem[];
+  outages: HistoryOutage[];
   now: number;
   onShowDay?: (date: string) => void;
 };

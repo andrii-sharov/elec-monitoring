@@ -37,7 +37,7 @@ test('summarises the last 7 days and labels each segment with its range', async 
       }),
     ),
   );
-  renderInApp(<PowerStrip deviceId="d1" />, { me: meFixture() });
+  renderInApp(<PowerStrip source={{ deviceId: 'd1' }} />, { me: meFixture() });
   expect(await screen.findByText('Last 7 days: outages 1, power blips 1')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /^Outage: 18:42 → 20:57$/ })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /^Power blip:/ })).toBeInTheDocument();

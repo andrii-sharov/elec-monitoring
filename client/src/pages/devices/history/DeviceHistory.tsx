@@ -1,7 +1,7 @@
-import type { OutageItem } from '@elec/shared/api';
 import { Grid3x3, List, RotateCw, Table2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { OutageSource } from '@/api/endpoints';
 import { useOutageRange } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -20,7 +20,15 @@ import {
   monthChunks,
   todayIn,
 } from '@/lib/period';
-import { addDays, daySummary, daysBetween, zonedTime, type Day, type LocalDate } from '@/lib/week';
+import {
+  addDays,
+  daySummary,
+  daysBetween,
+  zonedTime,
+  type Day,
+  type LocalDate,
+  type HistoryOutage,
+} from '@/lib/week';
 import { HistoryGrid } from './HistoryGrid';
 import { HistoryHeatmap } from './HistoryHeatmap';
 import { HistoryTable } from './HistoryTable';
@@ -53,7 +61,7 @@ function useHistoryParams(today: LocalDate) {
   };
 }
 
-export function DeviceHistory({ deviceId }: { deviceId: string }) {
+export function DeviceHistory({ source }: { source: OutageSource }) {
   const { t } = useTranslation();
   const format = useFormatters();
   const now = useNow(60_000);
@@ -70,7 +78,7 @@ export function DeviceHistory({ deviceId }: { deviceId: string }) {
     to: toIso(addDays(chunk.to, 1)),
   }));
   const live = containsToday(range, today);
-  const outages = useOutageRange(deviceId, span, live, chunks);
+  const outages = useOutageRange(source, span, live, chunks);
   const [focusDay, setFocusDay] = useState<string | null>(null);
   const showDay = (date: string) => {
     setFocusDay(date);
@@ -147,7 +155,7 @@ export function DeviceHistory({ deviceId }: { deviceId: string }) {
   );
 }
 
-function Summary({ days, outages, now }: { days: Day[]; outages: OutageItem[]; now: number }) {
+function Summary({ days, outages, now }: { days: Day[]; outages: HistoryOutage[]; now: number }) {
   const { t } = useTranslation();
   const format = useFormatters();
   const offMs = days

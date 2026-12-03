@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import type { OutageSource } from '@/api/endpoints';
 import { useOutages } from '@/api/queries';
 import { useSession } from '@/api/session';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -65,10 +66,10 @@ function dayTicks(from: number, timezone: string, language: string) {
   });
 }
 
-export function PowerStrip({ deviceId, className }: { deviceId: string; className?: string }) {
+export function PowerStrip({ source, className }: { source: OutageSource; className?: string }) {
   const { t, i18n } = useTranslation();
   const { me } = useSession();
-  const outages = useOutages(deviceId);
+  const outages = useOutages(source);
   const now = useNow(60_000);
 
   if (!outages.data) return <Skeleton className={cn('h-10', className)} />;

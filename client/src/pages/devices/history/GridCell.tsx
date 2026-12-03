@@ -1,4 +1,3 @@
-import type { OutageItem } from '@elec/shared/api';
 import { ZapOff } from 'lucide-react';
 import type { KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +7,7 @@ import { OutageTags } from '@/components/OutageTags';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useFormatters } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { outagesIn, type HourCell } from '@/lib/week';
+import { outagesIn, type HourCell, type HistoryOutage } from '@/lib/week';
 
 export const onTint = 'bg-[color-mix(in_oklab,var(--card)_85%,var(--status-online))]';
 
@@ -16,7 +15,7 @@ type GridCellProps = {
   cell: HourCell;
   label: string;
   now: number;
-  outages: OutageItem[];
+  outages: HistoryOutage[];
   row: number;
   col: number;
   rows: number;

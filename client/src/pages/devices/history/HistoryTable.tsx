@@ -1,4 +1,4 @@
-import type { OutageItem } from '@elec/shared/api';
+import type { HistoryOutage } from '@/lib/week';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { OutageTags } from '@/components/OutageTags';
@@ -10,7 +10,7 @@ import { EmptyState } from '@/components/Illustration';
 
 const columns = ['start', 'end', 'duration', 'details'] as const;
 
-export function HistoryTable({ outages }: { outages: OutageItem[] }) {
+export function HistoryTable({ outages }: { outages: HistoryOutage[] }) {
   const { t } = useTranslation();
   if (outages.length === 0) {
     return (

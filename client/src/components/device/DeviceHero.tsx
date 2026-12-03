@@ -20,7 +20,7 @@ export function DeviceHero({ device }: { device: Device }) {
       <div className="grid gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <PowerCard device={device} />
         <div className="flex flex-col gap-4 rounded-xl bg-card p-5 text-card-foreground shadow-(--app-surface-shadow) ring-1 ring-(--app-surface-ring) sm:p-6">
-          {device.state === 'PENDING' ? null : <PowerStrip deviceId={device.id} />}
+          {device.state === 'PENDING' ? null : <PowerStrip source={{ deviceId: device.id }} />}
           <DeviceTelemetry device={device} />
         </div>
       </div>

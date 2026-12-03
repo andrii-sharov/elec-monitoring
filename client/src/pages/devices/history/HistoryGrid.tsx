@@ -1,15 +1,14 @@
-import type { OutageItem } from '@elec/shared/api';
 import { ZapOff } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useFormatters } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { hourCells, type Day } from '@/lib/week';
+import { hourCells, type Day, type HistoryOutage } from '@/lib/week';
 import { GridCell, onTint } from './GridCell';
 
 type Props = {
   days: Day[];
-  outages: OutageItem[];
+  outages: HistoryOutage[];
   now: number;
   onShowDay?: (date: string) => void;
 };

@@ -1,15 +1,14 @@
-import type { OutageItem } from '@elec/shared/api';
 import { useEffect, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useFormatters } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { groupByDay, type Day } from '@/lib/week';
+import { groupByDay, type Day, type HistoryOutage } from '@/lib/week';
 import { OutageRail, OutageRow } from './OutageRow';
 import { EmptyState } from '@/components/Illustration';
 
 type Props = {
   days: Day[];
-  outages: OutageItem[];
+  outages: HistoryOutage[];
   now: number;
   focusDay?: string | null;
   showDayChips?: boolean;

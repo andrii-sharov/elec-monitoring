@@ -30,6 +30,7 @@ import {
   type StatsQuery,
   networkPauseSchema,
   pairingCodeSchema,
+  publicOutagesPageSchema,
   putChannelIdsSchema,
   putDeviceIdsSchema,
   resetBodySchema,
@@ -174,11 +175,27 @@ export function rotateToken(api: ApiClient, id: string) {
   return api.request(`${device(id)}/rotate-token`, { method: 'POST' });
 }
 
-export function getOutages(api: ApiClient, id: string, cursor?: string) {
-  return api.request(`${device(id)}/outages`, {
-    query: { limit: 20, cursor },
-    schema: outagesPageSchema,
-  });
+export type OutageSource = { deviceId: string } | { token: string };
+
+export function outagesPath(source: OutageSource) {
+  return 'token' in source
+    ? `/api/v1/public/${encodeURIComponent(source.token)}/outages`
+    : `${device(source.deviceId)}/outages`;
+}
+
+function outagesPage(
+  api: ApiClient,
+  source: OutageSource,
+  query: Record<string, string | number | undefined>,
+) {
+  const path = outagesPath(source);
+  return 'token' in source
+    ? api.request(path, { query, schema: publicOutagesPageSchema })
+    : api.request(path, { query, schema: outagesPageSchema });
+}
+
+export function getOutages(api: ApiClient, source: OutageSource, cursor?: string) {
+  return outagesPage(api, source, { limit: 20, cursor });
 }
 
 export function getStats(api: ApiClient, id: string, query: StatsQuery) {
@@ -187,14 +204,11 @@ export function getStats(api: ApiClient, id: string, query: StatsQuery) {
 
 export type OutageRange = { from: string; to: string };
 
-export async function getAllOutages(api: ApiClient, id: string, range: OutageRange) {
+export async function getAllOutages(api: ApiClient, source: OutageSource, range: OutageRange) {
   const items = [];
   let cursor: string | undefined;
   do {
-    const page = await api.request(`${device(id)}/outages`, {
-      query: { ...range, limit: 100, cursor },
-      schema: outagesPageSchema,
-    });
+    const page = await outagesPage(api, source, { ...range, limit: 100, cursor });
     items.push(...page.items);
     cursor = page.next_cursor ?? undefined;
   } while (cursor);
