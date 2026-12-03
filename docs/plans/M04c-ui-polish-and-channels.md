@@ -273,28 +273,8 @@ OpenAPI snapshot, API.md):
 **Webhooks** (point 12) stay **M8**, already specified (now without the
 own bot). Phase D makes the client ready.
 
-**Public device links** (point 13), proposed **M13 — Public status links**:
-
-- The owner creates links per device: `https://…/s/<token>`. The token has
-  at least 128 random bits and is stored hashed. A link can be revoked
-  and can have an optional expiry.
-- **Level** per link:
-  1. **State:** current state, how long, last update.
-  2. **State + history:** adds the history views (period selector, grid,
-     timeline), read-only.
-  3. **State + history + people:** adds the members list with display
-     names and roles only.
-- Never shown at any level: emails, phones, settings, telemetry, device ID,
-  invites.
-- Level 3 shows people's names to anyone with the link. The owner sees a
-  warning when choosing it; viewers are not notified.
-- The page is `noindex` and rate limited per IP; the name can be replaced
-  by a public label.
-- API: `POST` / `GET` / `PATCH` / `DELETE /devices/:id/public-links`
-  (owner), `GET /public/:token` and `GET /public/:token/outages` (no
-  auth, minimal schemas).
-- DB: `public_link` (device, token hash, level, label, expires_at,
-  revoked_at, last_viewed_at).
+**Public device links** (point 13) are **M13 — Public status links**,
+planned in [M13](M13-public-links.md).
 
 ## Order and size
 

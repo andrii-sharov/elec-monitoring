@@ -39,6 +39,9 @@ export type CheckInType = (typeof checkInTypes)[number];
 export const deviceRoles = ['OWNER', 'VIEWER'] as const;
 export type DeviceRole = (typeof deviceRoles)[number];
 
+export const publicLinkLevels = ['STATE', 'HISTORY', 'PEOPLE'] as const;
+export type PublicLinkLevel = (typeof publicLinkLevels)[number];
+
 export const deliveryEvents = ['device.offline', 'device.online', 'device.power_blip'] as const;
 export type DeliveryEvent = (typeof deliveryEvents)[number];
 

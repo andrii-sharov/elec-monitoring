@@ -97,6 +97,8 @@ Validation errors add `details`:
 | Device invites                                                            | 10 / h per user                |
 | Channel test message                                                      | 5 / min per user               |
 | Redeliver                                                                 | 30 / min per user              |
+| Public status link create                                                 | 20 / h per user                |
+| Public status and outages (`/public/:token`)                              | 120 / min per IP, shared       |
 | Webhook create or URL change                                              | 10 / min per user              |
 | Change password, delete account                                           | 10 / 15 min per user           |
 
@@ -830,6 +832,91 @@ newest first:
   viewer; a viewer removes only themselves (leave), else `403 forbidden`.
   The owner cannot be removed (`409 conflict`). A user who isn't a viewer
   → `404`. Removal also detaches the member's channels from the device.
+
+### Public status links
+
+| Method | Path                                | Auth      | Role  | Purpose             |
+| ------ | ----------------------------------- | --------- | ----- | ------------------- |
+| POST   | `/devices/:id/public-links`         | signed in | owner | Create a link       |
+| GET    | `/devices/:id/public-links`         | signed in | owner | List links          |
+| PATCH  | `/devices/:id/public-links/:linkId` | signed in | owner | Change level, label |
+| DELETE | `/devices/:id/public-links/:linkId` | signed in | owner | Revoke a link       |
+
+| Method | Path                     | Auth | Role   | Purpose               |
+| ------ | ------------------------ | ---- | ------ | --------------------- |
+| GET    | `/public/:token`         | none | public | Status page data      |
+| GET    | `/public/:token/outages` | none | public | Outages, newest first |
+
+- Levels: `STATE`, `HISTORY`, `PEOPLE`. Each includes the one before.
+- Public link object:
+  `{ "id", "level", "label", "expires_at", "created_at", "last_viewed_at", "url" }`.
+  `label`, `expires_at` and `last_viewed_at` may be `null`. `url`
+  (`https://app.<domain>/s/<token>`) is only in the `201` response.
+- `POST /devices/:id/public-links`
+  `{ "level", "label"?, "expires_in_days"? }` → `201` with the link object.
+  - `label` is 1-64 characters or `null`. When set, the public page shows it
+    instead of the device name.
+  - `expires_in_days` is `null` (never) or an integer 1-365. The server sets
+    `expires_at = now + days`. A link is expired once `expires_at <= now`.
+  - Needs a verified email or phone (`403 not_verified`). Limit: 20 per hour
+    per user.
+  - At most 10 unexpired links per device. The 11th → `409 conflict` without
+    details. Expired links don't count.
+  - The token is stored hashed. The URL is shown once. Lost it? Revoke the link and make a new one.
+- `GET /devices/:id/public-links` → `200 { "items": [...] }`, newest first,
+  expired links included, without `url`.
+- `PATCH /devices/:id/public-links/:linkId` `{ "level"?, "label"? }` → `200`
+  with the link. The expiry can't be changed. An unknown link or one from
+  another device → `404`.
+- `DELETE /devices/:id/public-links/:linkId` → `204` and deletes the row. The
+  link then behaves like an unknown token. Deleting the device or the owner's
+  account removes its links.
+- All four owner endpoints need the owner: a viewer gets `403 forbidden` and
+  a stranger `404 not_found`.
+- `GET /public/:token` → `200`:
+
+  ```json
+  {
+    "name": "Home",
+    "level": "PEOPLE",
+    "state": "OFFLINE",
+    "state_since": "2026-12-03T08:10:00Z",
+    "last_seen_at": "2026-12-03T08:09:41Z",
+    "open_outage": {
+      "id": "…",
+      "type": "OUTAGE",
+      "started_at": "…",
+      "ended_at": null,
+      "duration_s": null,
+      "cause": null,
+      "kind": null
+    },
+    "people": [
+      { "name": "John", "role": "OWNER" },
+      { "name": "Johnny", "role": "VIEWER" }
+    ]
+  }
+  ```
+
+  - `name` is the link label, or the device name when there is none.
+  - `people` is `null` below `PEOPLE`; the owner comes first.
+  - No response contains the device ID, an email, a phone, a user ID,
+    settings, telemetry, firmware, invites, `ota_attempt_id` or
+    `network_pause_until`.
+  - `last_viewed_at` is set only when it is `null` or older than 5 minutes,
+    so polling doesn't write on every request.
+
+- `GET /public/:token/outages?from&to&limit&cursor` → `200` page of outage
+  items, newest first, with the range and cursor rules of
+  `GET /devices/:id/outages` and without `ota_attempt_id`. Level `STATE` →
+  `403 forbidden`. It never updates `last_viewed_at`.
+- An unknown, revoked or expired token, or a deleted device → `410 expired`
+  on both public endpoints.
+- Both public endpoints share one limit, 120 per minute per IP (several
+  viewers behind one carrier NAT, with the page polling every 30 s). `429`
+  carries `Retry-After`.
+- Both send `Cache-Control: no-store` and `X-Robots-Tag: noindex`, and
+  appear in OpenAPI under the `Public` tag with no `security`.
 
 ### Notification channels
 

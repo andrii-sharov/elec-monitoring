@@ -68,17 +68,19 @@ create type outage_type     as enum ('OUTAGE', 'POWER_BLIP');
 create type outage_cause    as enum ('POWER', 'NETWORK', 'UNKNOWN');
 create type outage_kind     as enum ('SHORT', 'LONG');
 create type update_outcome  as enum ('SUCCEEDED', 'FAILED', 'ROLLED_BACK');
+create type public_link_level as enum ('STATE', 'HISTORY', 'PEOPLE');
 ```
 
-| Type              | Used by                                   |
-| ----------------- | ----------------------------------------- |
-| `device_state`    | `device.state`                            |
-| `reset_reason`    | `device_boot.reset_reason`, check-in body |
-| `diagnostic_kind` | `device_diagnostic.kind`                  |
-| `outage_type`     | `outage.type`                             |
-| `outage_cause`    | `outage.cause`                            |
-| `outage_kind`     | `outage.kind`                             |
-| `update_outcome`  | `firmware_update_attempt.outcome`         |
+| Type                | Used by                                   |
+| ------------------- | ----------------------------------------- |
+| `device_state`      | `device.state`                            |
+| `reset_reason`      | `device_boot.reset_reason`, check-in body |
+| `diagnostic_kind`   | `device_diagnostic.kind`                  |
+| `outage_type`       | `outage.type`                             |
+| `outage_cause`      | `outage.cause`                            |
+| `outage_kind`       | `outage.kind`                             |
+| `update_outcome`    | `firmware_update_attempt.outcome`         |
+| `public_link_level` | `public_link.level`                       |
 
 Type names never match a table name, because every table also creates a
 row type with its own name.
@@ -94,6 +96,7 @@ erDiagram
     app_user ||--o{ device_viewer : views
     device ||--o{ device_viewer : "shared with"
     device ||--o{ device_invite : has
+    device ||--o{ public_link : "shared by link"
     firmware_release ||--o{ firmware_update_attempt : installs
     device ||--o{ firmware_update_attempt : has
     device ||--o{ device_boot : reports
@@ -110,7 +113,7 @@ erDiagram
 | Group               | Tables                                                      |
 | ------------------- | ----------------------------------------------------------- |
 | Accounts and auth   | `app_user`, `session`, `refresh_token`, `one_time_token`    |
-| Devices and sharing | `device`, `device_viewer`, `device_invite`                  |
+| Devices and sharing | `device`, `device_viewer`, `device_invite`, `public_link`   |
 | Firmware and OTA    | `firmware_release`, `firmware_update_attempt`               |
 | Monitoring history  | `device_boot`, `device_diagnostic`, `outage`                |
 | Notifications       | `notification_channel`, `device_channel`, `delivery`        |
@@ -364,6 +367,31 @@ create index device_invite_invited_by_idx on device_invite (invited_by);
   token and expiry (`on conflict (device_id, email) where accepted_at is null`).
 - Accept sets `accepted_at` and inserts the viewer in one transaction. An
   accepted or expired token returns `410`. Revoke deletes the row.
+
+### `public_link`
+
+```sql
+create table public_link (
+  id             uuid primary key,
+  device_id      uuid not null references device (id) on delete cascade,
+  token_hash     bytea not null unique check (octet_length(token_hash) = 32),
+  level          public_link_level not null,
+  label          text check (label <> ''),
+  expires_at     timestamptz,
+  last_viewed_at timestamptz,
+  created_at     timestamptz not null default now()
+);
+
+create index public_link_device_id_idx on public_link (device_id);
+```
+
+- Only the SHA-256 of the token is stored. A request looks the row up by
+  `token_hash` and treats `expires_at <= now()` as expired.
+- Revoke deletes the row, so there is no `revoked_at`. Deleting the device
+  (or its owner) removes the links by cascade.
+- `last_viewed_at` is updated only when it is `null` or older than 5
+  minutes, in one conditional `update`.
+- At most 10 unexpired links per device, checked on create.
 
 ## 5. Firmware and OTA
 
@@ -830,7 +858,7 @@ Cascades implement the spec without extra code:
 - Deleting a user removes their sessions, tokens, owned devices, viewer
   memberships, channels and, through devices and channels, their outages,
   attempts, diagnostics, invites and deliveries.
-- Deleting a device removes its outages, viewers, invites, channel links,
+- Deleting a device removes its outages, viewers, invites, public links, channel links,
   boots, diagnostics, attempts and queued deliveries.
 
 ### Cleanup (worker, daily)

@@ -585,6 +585,31 @@ power blip.
   Leaving or being removed detaches the viewer's channels from that
   device.
 
+### Public status links
+
+- The owner makes read-only links per device: `https://app.<domain>/s/<token>`.
+  The token is 32 random bytes (base64url) and only its SHA-256 hash is
+  stored. The full URL appears once, in the create response. Lost it? Revoke
+  the link and make a new one.
+- Levels:
+  - **State:** name, state, how long, last update.
+  - **State + history:** adds the 7-day power strip and the History tab
+    (period selector, timeline, grid, table), read-only. There is no Stats
+    tab: stats need a timezone the visitor doesn't have.
+  - **State + history + people:** adds the owner and viewers, with name and
+    role only.
+- Never shown at any level: the device ID, emails, phones, user IDs,
+  settings, telemetry, firmware, invites, update attempt IDs or network
+  pauses.
+- Level `PEOPLE` shows names to anyone with the link. The owner sees a
+  warning when choosing it; viewers are not told.
+- An optional label (1-64 characters) replaces the device name on the page.
+- Expiry is set at creation: never, or 1-365 days. It can't be changed
+  later. Revoking deletes the link; a revoked, expired or unknown link all
+  show "link no longer works".
+- At most 10 unexpired links per device. Only the owner manages links.
+- The page is `noindex`, sends no `Referer`, and is rate limited per IP.
+
 ## 7. Notifications
 
 Each user has **channels** (platform Telegram, webhook) and
@@ -795,6 +820,16 @@ Pages:
   once accepted) goes to the Device page. Signed in as another account:
   "This invite is for … You're signed in as …" with **Sign out**. An
   expired, revoked or unknown invite says so and asks for a new one.
+- **Public status** (`/s/:token`, public, no app header) — brand mark
+  linking to `/`, language switcher, the name as `h1` with the status mark,
+  then the power card. Level `HISTORY` adds the 7-day power strip and the
+  History tab, `PEOPLE` adds a list of names with roles. The footer links to
+  `/` ("Monitor your own power"). Times use the browser timezone. The page
+  polls every 30 s (history too, while the range contains today). A
+  `410` shows "This link no longer works"; a `429` shows the error with
+  Retry. If the owner lowers the level while the page is open, the history
+  disappears on the next poll. The page sets `noindex` and
+  `referrer: no-referrer`, and Vercel sends the same as headers.
 - **Landing** (`/`, public) — signed-out visitors see what the product
   does: hero with the promo animation, how setup works, the outage
   timeline, Telegram alerts and sharing, and **Create free account**.
@@ -965,8 +1000,8 @@ shared Zod schemas through the `app.validation.*` keys.
 - HTTPS everywhere, including the API on EC2 and the Vercel apps.
 - Passwords: argon2id. A verified email or phone is required.
 - Refresh tokens rotated with reuse detection; access JWT 15 min.
-- Device tokens and refresh tokens: random 32 bytes, only SHA-256 hash
-  stored.
+- Device tokens, refresh tokens and public link tokens: random 32 bytes,
+  only SHA-256 hash stored.
 - Bot tokens and webhook secrets encrypted at rest (AES-256-GCM).
 - Every query checks the user's access (owner / viewer); tests check
   that user A can't read user B's data.
