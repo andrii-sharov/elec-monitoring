@@ -146,7 +146,16 @@ function LinkRow({
           )}
         </div>
       </div>
-      <LinkActions deviceId={deviceId} linkId={link.id} name={name} onEdit={onEdit} />
+      <LinkActions
+        deviceId={deviceId}
+        linkId={link.id}
+        name={t('app.publicLinks.actions', {
+          name,
+          level: t(`app.publicLinks.levels.${link.level}`),
+          moment: format.moment(link.created_at),
+        })}
+        onEdit={onEdit}
+      />
     </li>
   );
 }
@@ -179,12 +188,7 @@ function LinkActions({
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              disabled={revoke.isPending}
-              aria-label={t('app.publicLinks.actions', { name })}
-            >
+            <Button variant="ghost" size="icon-sm" disabled={revoke.isPending} aria-label={name}>
               <Ellipsis aria-hidden="true" />
             </Button>
           }

@@ -1056,7 +1056,7 @@ export const en = {
       created: 'Created {{moment}}',
       viewed: 'Opened {{moment}}',
       neverViewed: 'Never opened',
-      actions: 'Actions for {{name}}',
+      actions: 'Actions for {{name}}, {{level}}, created {{moment}}',
       edit: 'Edit',
       updated: 'Link updated',
       revoke: 'Revoke',

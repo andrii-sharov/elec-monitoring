@@ -70,7 +70,9 @@ async function openCreate() {
 async function openMenu(name: string) {
   const { user } = renderRoute(`/devices/${id}?tab=members`, { me: johnny });
   const section = await linksSection();
-  await user.click(await section.findByRole('button', { name: `Actions for ${name}` }));
+  await user.click(
+    await section.findByRole('button', { name: new RegExp(`^Actions for ${name}`) }),
+  );
   return { user, section };
 }
 
@@ -96,6 +98,33 @@ test('the owner sees each link with its level, label, expiry and last view', asy
   expect(within(second).getByText('History')).toBeVisible();
   expect(within(second).getByText('Expired')).toBeVisible();
   expect(within(second).queryByText('Never opened')).not.toBeInTheDocument();
+});
+
+test('unlabelled links get distinct menu names from their level and creation date', async () => {
+  serve({
+    items: () => [
+      publicLinkFixture({
+        id: '3e4f5a6b-7c8d-4e9f-8a0b-1c2d3e4f5a0a',
+        label: null,
+        level: 'STATE',
+        created_at: '2026-11-20T09:00:00Z',
+      }),
+      publicLinkFixture({
+        id: '3e4f5a6b-7c8d-4e9f-8a0b-1c2d3e4f5a0b',
+        label: null,
+        level: 'HISTORY',
+        created_at: '2026-11-19T09:00:00Z',
+      }),
+    ],
+  });
+  renderRoute(`/devices/${id}?tab=members`, { me: johnny });
+  const section = await linksSection();
+  const buttons = await section.findAllByRole('button', { name: /^Actions for / });
+  const names = buttons.map((button) => button.getAttribute('aria-label'));
+  expect(names).toHaveLength(2);
+  expect(new Set(names).size).toBe(2);
+  expect(names[0]).toContain('Status');
+  expect(names[1]).toContain('History');
 });
 
 test('creating a link posts the choice and shows the url once', async () => {

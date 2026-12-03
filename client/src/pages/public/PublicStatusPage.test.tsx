@@ -115,6 +115,23 @@ test('an expired link says it no longer works and offers no retry', async () => 
   expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
 });
 
+test('a malformed token shows the gone page and is requested once', async () => {
+  const spy = vi.fn<() => void>();
+  server.use(
+    http.get(`${base}/api/v1/public/abc`, () => {
+      spy();
+      return HttpResponse.json(
+        { error: { code: 'validation_error', message: 'x' } },
+        { status: 400 },
+      );
+    }),
+  );
+  renderRoute('/s/abc');
+  expect(await screen.findByRole('heading', { name: 'This link no longer works' })).toBeVisible();
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(spy).toHaveBeenCalledTimes(1);
+});
+
 test('a rate-limited request shows the error and retries on demand', async () => {
   let calls = 0;
   server.use(

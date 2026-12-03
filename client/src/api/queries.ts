@@ -30,6 +30,7 @@ import {
   type OutageSource,
 } from './endpoints.ts';
 import { isApiError } from './errors.ts';
+import { shouldRetry } from './queryClient.ts';
 import { containsToday, type Range } from '@/lib/period';
 import { useSession } from './session.tsx';
 
@@ -202,7 +203,9 @@ export function usePublicStatus(token: string) {
     queryFn: () => getPublicStatus(api, token),
     refetchInterval: (query) => (isApiError(query.state.error, 'expired') ? false : pollMs.public),
     retry: (failures, error) =>
-      !isApiError(error, 'expired') && !isApiError(error, 'rate_limited') && failures < 3,
+      !isApiError(error, 'expired') &&
+      !isApiError(error, 'rate_limited') &&
+      shouldRetry(failures, error),
   });
 }
 

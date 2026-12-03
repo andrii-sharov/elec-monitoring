@@ -1087,7 +1087,7 @@ export const uk: Dictionary = {
       created: 'Створено {{moment}}',
       viewed: 'Відкрито {{moment}}',
       neverViewed: 'Ще не відкривали',
-      actions: 'Дії для «{{name}}»',
+      actions: 'Дії для «{{name}}», {{level}}, створено {{moment}}',
       edit: 'Змінити',
       updated: 'Посилання оновлено',
       revoke: 'Відкликати',

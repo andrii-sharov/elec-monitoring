@@ -263,6 +263,13 @@ describe('gone links', () => {
     expect(await errors('A'.repeat(43))).toEqual(GONE);
   });
 
+  test('a gone link is never cached or indexed', async () => {
+    const res = await status('A'.repeat(43));
+    expect(res.status).toBe(410);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.headers['x-robots-tag']).toBe('noindex');
+  });
+
   test('a deleted link', async () => {
     const { id, token } = await link({ level: 'HISTORY' });
     await t.db.delete(publicLink).where(eq(publicLink.id, id));
@@ -304,6 +311,8 @@ describe('rate limit', () => {
     for (const res of [await status(token, denying), await outages(token, '', denying)]) {
       expect(res.status).toBe(429);
       expect(res.headers['retry-after']).toBe('30');
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.headers['x-robots-tag']).toBe('noindex');
     }
   });
 });

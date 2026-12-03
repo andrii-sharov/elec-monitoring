@@ -1088,7 +1088,7 @@ export const ru: Dictionary = {
       created: 'Создана {{moment}}',
       viewed: 'Открыта {{moment}}',
       neverViewed: 'Ещё не открывали',
-      actions: 'Действия для «{{name}}»',
+      actions: 'Действия для «{{name}}», {{level}}, создано {{moment}}',
       edit: 'Изменить',
       updated: 'Ссылка обновлена',
       revoke: 'Отозвать',

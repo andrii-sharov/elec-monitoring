@@ -61,7 +61,10 @@ function PublicBody({ token }: { token: string }) {
   const { t } = useTranslation();
   const status = usePublicStatus(token);
 
-  if (isApiError(status.error, 'expired')) {
+  if (
+    isApiError(status.error, 'expired') ||
+    (isApiError(status.error) && status.error.status === 400)
+  ) {
     return (
       <div data-motion="enter" className="flex flex-col items-start gap-3">
         <Illustration name="notFound" className="w-44" />
