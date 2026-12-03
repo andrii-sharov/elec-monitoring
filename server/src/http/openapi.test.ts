@@ -60,6 +60,7 @@ describe('API docs', () => {
         'Outages',
         'Notifications',
         'Sharing',
+        'Public',
         'Firmware',
       ]);
       for (const tag of tags) expect(tag.description).toBeTruthy();
@@ -279,5 +280,23 @@ describe('M7 phone sign-in', () => {
     const spec = await document();
     expect(Object.keys(spec.components.securitySchemes)).toEqual(['bearerAuth', 'deviceToken']);
     expect(JSON.stringify(spec)).not.toMatch(/api_token|em_live|jwt_required|insufficient_scope/);
+  });
+});
+
+describe('M13 public endpoints', () => {
+  test.each(['get /api/v1/public/{token}', 'get /api/v1/public/{token}/outages'])(
+    '%s is public and in Public',
+    async (route) => {
+      const operation = findOperation((await document()).paths, route);
+      expect(operation).toBeDefined();
+      expect(operation!.security).toBeUndefined();
+      expect(operation!.tags).toEqual(['Public']);
+    },
+  );
+
+  test('declares the public schemas without ota_attempt_id', async () => {
+    const { schemas } = (await document()).components;
+    expect(schemas.PublicStatus).toBeDefined();
+    expect(schemas.PublicOutageItem.properties).not.toHaveProperty('ota_attempt_id');
   });
 });

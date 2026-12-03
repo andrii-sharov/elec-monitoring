@@ -911,7 +911,7 @@ newest first:
   `GET /devices/:id/outages` and without `ota_attempt_id`. Level `STATE` →
   `403 forbidden`. It never updates `last_viewed_at`.
 - An unknown, revoked or expired token, or a deleted device → `410 expired`
-  on both public endpoints.
+  on both public endpoints. A token longer than 128 characters → `400`.
 - Both public endpoints share one limit, 120 per minute per IP (several
   viewers behind one carrier NAT, with the page polling every 30 s). `429`
   carries `Retry-After`.

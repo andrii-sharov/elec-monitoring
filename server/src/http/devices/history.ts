@@ -7,12 +7,13 @@ import {
   rangeQueryFields,
   deviceParamsSchema,
 } from '@elec/shared/api';
-import { and, desc, eq, gt, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gt, lt, sql, type SQL } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
-import { deviceBoot, deviceDiagnostic, outage } from '../../db/schema/index.ts';
+import { deviceBoot, deviceDiagnostic } from '../../db/schema/index.ts';
 import { getAccessibleDevice } from '../../devices/access.ts';
+import { listOutagePage } from '../../devices/outages.ts';
 import type { AppDeps } from '../app.ts';
 import { getAuth, requireUser } from '../auth/middleware.ts';
 import { errorResponse } from '../errors.ts';
@@ -38,13 +39,6 @@ const diagnosticItemSchema = z
     boot_wifi_evicted: z.number().int(),
   })
   .meta({ id: 'DiagnosticItem' });
-
-function outageRange(q: Range): SQL[] {
-  const conditions: SQL[] = [];
-  if (q.to) conditions.push(lt(outage.startedAt, new Date(q.to)));
-  if (q.from) conditions.push(or(isNull(outage.endedAt), gt(outage.endedAt, new Date(q.from)))!);
-  return conditions;
-}
 
 function diagnosticRange(q: Range): SQL[] {
   const conditions: SQL[] = [];
@@ -101,31 +95,8 @@ export function historyRouter(deps: AppDeps): Router {
     const id = deviceIdParam(req);
     const q = outagesQuerySchema.parse(req.query);
     await getAccessibleDevice(db, getAuth(res).user.id, id, 'read');
-    const conditions = [eq(outage.deviceId, id), ...outageRange(q)];
-    if (q.type) conditions.push(eq(outage.type, q.type));
-    if (q.cause) conditions.push(eq(outage.cause, q.cause));
-    if (q.kind) conditions.push(eq(outage.kind, q.kind));
-    if (q.cursor) {
-      const [startedAt, outageId] = parseCursor(q.cursor, z.tuple([cursorDateSchema, z.uuid()]));
-      conditions.push(
-        sql`(${outage.startedAt}, ${outage.id}) < (${new Date(startedAt).toISOString()}::timestamptz, ${outageId}::uuid)`,
-      );
-    }
-    const rows = await db
-      .select()
-      .from(outage)
-      .where(and(...conditions))
-      .orderBy(desc(outage.startedAt), desc(outage.id))
-      .limit(q.limit + 1);
-    const items = rows.slice(0, q.limit);
-    const last = items.at(-1);
-    res.json({
-      items: items.map(toOutageItem),
-      next_cursor:
-        rows.length > q.limit && last
-          ? encodeCursor([last.startedAt.toISOString(), last.id])
-          : null,
-    });
+    const { items, next_cursor } = await listOutagePage(db, id, q);
+    res.json({ items: items.map(toOutageItem), next_cursor });
   });
 
   router.get('/api/v1/devices/:id/diagnostics', auth, async (req, res) => {
