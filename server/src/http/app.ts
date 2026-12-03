@@ -34,6 +34,7 @@ import { firmwarePaths, firmwareRouter } from './firmware/firmware.ts';
 import { firmwareUpdatePaths, firmwareUpdateRouter } from './devices/firmwareUpdate.ts';
 import { historyPaths, historyRouter } from './devices/history.ts';
 import { statsPaths, statsRouter } from './devices/stats.ts';
+import { publicLinksPaths, publicLinksRouter } from './publicLinks/manage.ts';
 import { sharingPaths, sharingRouter } from './sharing/sharing.ts';
 import { telegramWebhookRouter } from './telegram/webhook.ts';
 import { buildOpenApiDocument, docsRouter, type OpenApiDocument } from './openapi.ts';
@@ -85,8 +86,8 @@ export function apiDocument(): OpenApiDocument {
     },
     {
       tag: 'Sharing',
-      description: 'Device members and invites',
-      paths: [sharingPaths],
+      description: 'Device members, invites and public status links',
+      paths: [sharingPaths, publicLinksPaths],
     },
     {
       tag: 'Firmware',
@@ -122,6 +123,7 @@ export function createApp(deps: AppDeps, extraRoutes?: (app: Express) => void): 
   app.use(channelsRouter(deps));
   app.use(deliveriesRouter(deps));
   app.use(sharingRouter(deps));
+  app.use(publicLinksRouter(deps));
   app.use(firmwareRouter(deps));
   app.use(telegramWebhookRouter(deps));
   app.use('/api/admin', adminRouter(deps));

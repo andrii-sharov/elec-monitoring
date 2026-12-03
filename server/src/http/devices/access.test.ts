@@ -6,7 +6,7 @@ import { createUser, signIn } from '../../../test/auth.ts';
 import { createTestDb, type TestDb } from '../../../test/db.ts';
 import { createDevice, pairDevice } from '../../../test/devices.ts';
 import { FakeClock } from '../../../test/fakes.ts';
-import { addViewer, seedInvite } from '../../../test/sharing.ts';
+import { addViewer, seedInvite, seedPublicLink } from '../../../test/sharing.ts';
 import { appUser, device, firmwareRelease } from '../../db/schema/index.ts';
 import { versionCode } from '../../firmware/releases.ts';
 import { queueInstall } from '../../ota/install.ts';
@@ -24,7 +24,7 @@ afterAll(async () => {
 });
 
 type Role = 'owner' | 'viewer' | 'stranger';
-type Ctx = { deviceId: string; users: Record<Role, User>; inviteId?: string };
+type Ctx = { deviceId: string; users: Record<Role, User>; inviteId?: string; linkId?: string };
 type Fixture = Ctx & { auth: Record<Role, string> };
 
 let f: Fixture;
@@ -174,6 +174,30 @@ const matrix: Record<string, Row> = {
         })
       ).id,
     }),
+    expect: { owner: 204, viewer: 403, stranger: 404 },
+  },
+  'POST public-links': {
+    method: 'post',
+    path: (c) => `/api/v1/devices/${c.deviceId}/public-links`,
+    body: () => ({ level: 'STATE' }),
+    expect: { owner: 201, viewer: 403, stranger: 404 },
+  },
+  'GET public-links': {
+    method: 'get',
+    path: (c) => `/api/v1/devices/${c.deviceId}/public-links`,
+    expect: { owner: 200, viewer: 403, stranger: 404 },
+  },
+  'PATCH public-link': {
+    method: 'patch',
+    path: (c) => `/api/v1/devices/${c.deviceId}/public-links/${c.linkId}`,
+    body: () => ({ level: 'PEOPLE' }),
+    setup: async (c) => ({ linkId: (await seedPublicLink(t.db, { deviceId: c.deviceId })).id }),
+    expect: { owner: 200, viewer: 403, stranger: 404 },
+  },
+  'DELETE public-link': {
+    method: 'delete',
+    path: (c) => `/api/v1/devices/${c.deviceId}/public-links/${c.linkId}`,
+    setup: async (c) => ({ linkId: (await seedPublicLink(t.db, { deviceId: c.deviceId })).id }),
     expect: { owner: 204, viewer: 403, stranger: 404 },
   },
 };

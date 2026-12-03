@@ -7,7 +7,7 @@ import type { Tx } from '../src/db/client.ts';
 import type { Logger } from '../src/logger.ts';
 import type { NotificationQueue, OutageEvent } from '../src/notifications/queue.ts';
 import type { SendResult, TelegramClient } from '../src/notifications/telegram.ts';
-import type { RateLimiter } from '../src/rateLimit/limiter.ts';
+import type { RateDecision, RateLimiter, RateRule } from '../src/rateLimit/limiter.ts';
 import type { WebhookRequest, WebhookResult, WebhookSender } from '../src/webhooks/sender.ts';
 import { checkWebhookUrl } from '../src/webhooks/ssrf.ts';
 
@@ -28,6 +28,18 @@ export class FakeClock implements Clock {
 
   advance(ms: number): void {
     this.current = new Date(this.current.getTime() + ms);
+  }
+}
+
+export class RecordingLimiter implements RateLimiter {
+  hits: Array<{ key: string; rule: RateRule }> = [];
+  allow = true;
+
+  hit(key: string, rule: RateRule): Promise<RateDecision> {
+    this.hits.push({ key, rule });
+    return Promise.resolve(
+      this.allow ? { allowed: true, retryAfterS: 0 } : { allowed: false, retryAfterS: 30 },
+    );
   }
 }
 

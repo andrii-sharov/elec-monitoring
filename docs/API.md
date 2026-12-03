@@ -863,7 +863,7 @@ newest first:
   - At most 10 unexpired links per device. The 11th → `409 conflict` without
     details. Expired links don't count.
   - The token is stored hashed. The URL is shown once. Lost it? Revoke the link and make a new one.
-- `GET /devices/:id/public-links` → `200 { "items": [...] }`, newest first,
+- `GET /devices/:id/public-links` → `200 { "items": [...] }`, oldest first,
   expired links included, without `url`.
 - `PATCH /devices/:id/public-links/:linkId` `{ "level"?, "label"? }` → `200`
   with the link. The expiry can't be changed. An unknown link or one from
