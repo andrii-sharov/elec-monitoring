@@ -15,7 +15,7 @@ import {
 import { newId } from '../../lib/crypto.ts';
 import { bytea, tstz } from '../types.ts';
 import { appUser } from './auth.ts';
-import { deviceState } from './enums.ts';
+import { deviceState, publicLinkLevel } from './enums.ts';
 
 export const device = pgTable(
   'device',
@@ -130,5 +130,26 @@ export const deviceInvite = pgTable(
       .where(sql`accepted_at is null`),
     index('device_invite_device_id_idx').on(t.deviceId),
     index('device_invite_invited_by_idx').on(t.invitedBy),
+  ],
+).enableRLS();
+
+export const publicLink = pgTable(
+  'public_link',
+  {
+    id: uuid().primaryKey().$defaultFn(newId),
+    deviceId: uuid()
+      .notNull()
+      .references(() => device.id, { onDelete: 'cascade' }),
+    tokenHash: bytea().notNull().unique('public_link_token_hash_key'),
+    level: publicLinkLevel().notNull(),
+    label: text(),
+    expiresAt: tstz(),
+    lastViewedAt: tstz(),
+    createdAt: tstz().notNull().defaultNow(),
+  },
+  (t) => [
+    check('public_link_token_hash_check', sql`octet_length(token_hash) = 32`),
+    check('public_link_label_check', sql`label <> ''`),
+    index('public_link_device_id_idx').on(t.deviceId),
   ],
 ).enableRLS();

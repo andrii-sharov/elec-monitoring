@@ -13,6 +13,7 @@ import {
   notificationChannel,
   oneTimeToken,
   outage,
+  publicLink,
   refreshToken,
   session,
 } from './schema/index.ts';
@@ -75,6 +76,7 @@ describe('migrations', () => {
       'notification_channel',
       'one_time_token',
       'outage',
+      'public_link',
       'rate_limit_bucket',
       'refresh_token',
       'session',
@@ -176,6 +178,28 @@ describe('constraints', () => {
     await invite({ phone: '+380501234503', acceptedAt: new Date('2026-11-21T10:00:00Z') });
     await invite({ phone: '+380501234503' });
     await expectViolation(invite({ phone: '+380501234503' }), 'device_invite_pending_phone_key');
+  });
+
+  test('a public link has a 32-byte unique hash and a non-empty label', async () => {
+    const d = await insertDevice();
+    const link = (values: { tokenHash: Buffer; label?: string }) =>
+      t.db.insert(publicLink).values({ deviceId: d.id, level: 'HISTORY', ...values });
+    await expectViolation(link({ tokenHash: Buffer.alloc(31) }), 'public_link_token_hash_check');
+    await link({ tokenHash: sha256('link-1') });
+    await expectViolation(link({ tokenHash: sha256('link-1') }), 'public_link_token_hash_key');
+    await expectViolation(
+      link({ tokenHash: sha256('link-2'), label: '' }),
+      'public_link_label_check',
+    );
+  });
+
+  test('deleting a device deletes its public links', async () => {
+    const d = await insertDevice();
+    await t.db
+      .insert(publicLink)
+      .values({ deviceId: d.id, level: 'STATE', tokenHash: sha256('link-cascade') });
+    await t.db.delete(device).where(eq(device.id, d.id));
+    expect(await t.db.select().from(publicLink).where(eq(publicLink.deviceId, d.id))).toEqual([]);
   });
 
   test.each(['PHONE_VERIFY', 'PHONE_RECOVER'])('one_time_token accepts %s', async (purpose) => {
