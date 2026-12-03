@@ -13,9 +13,9 @@ import { isApiError } from '@/api/errors';
 import { queryKeys, useInvites, useMembers } from '@/api/queries';
 import { useSession } from '@/api/session';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { CopyLink } from '@/components/CopyLink';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { errorMessage } from '@/forms/errorMessage';
 import { FormAlert } from '@/forms/FormAlert';
@@ -26,6 +26,7 @@ import { useNow } from '@/lib/useNow';
 import { identifierErrors, identifierValueSchema, toIdentifier } from '../auth/identifier';
 import { IdentifierField } from '../auth/IdentifierField';
 import { Moment } from '@/components/Moment';
+import { PublicLinks } from './PublicLinks';
 
 export const MAX_MEMBERS = 10;
 
@@ -78,6 +79,7 @@ export function DeviceMembers({ device }: { device: Device }) {
                 onInvited={showLink}
               />
             ) : null}
+            <PublicLinks device={device} />
           </>
         ) : (
           <LeaveButton device={device} />
@@ -231,29 +233,14 @@ function InviteForm({
 
 function InviteLink({ url }: { url: string }) {
   const { t } = useTranslation();
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      toast.success(t('app.members.phoneInviteCopied'));
-    } catch {
-      toast.error(t('app.members.phoneInviteCopyFailed'));
-    }
-  };
   return (
-    <div className="flex flex-col gap-2">
-      <p className="text-sm text-muted-foreground">{t('app.members.phoneInviteHint')}</p>
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <Input
-          readOnly
-          value={url}
-          aria-label={t('app.members.phoneInviteLink')}
-          onFocus={(event) => event.target.select()}
-        />
-        <Button type="button" variant="outline" onClick={() => void copy()}>
-          {t('app.members.phoneInviteCopy')}
-        </Button>
-      </div>
-    </div>
+    <CopyLink
+      url={url}
+      label={t('app.members.phoneInviteLink')}
+      hint={t('app.members.phoneInviteHint')}
+      copiedText={t('app.members.phoneInviteCopied')}
+      failedText={t('app.members.phoneInviteCopyFailed')}
+    />
   );
 }
 

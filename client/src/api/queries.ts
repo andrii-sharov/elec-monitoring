@@ -22,6 +22,7 @@ import {
   getMe,
   getMembers,
   getOutages,
+  getPublicLinks,
   getPublicStatus,
   getStats,
   installFirmware,
@@ -44,6 +45,7 @@ export const queryKeys = {
   deliveries: (id: string) => ['deliveries', id],
   members: (id: string) => ['members', id],
   invites: (id: string) => ['invites', id],
+  publicLinks: (id: string) => ['publicLinks', id],
   invitePreview: (token: string) => ['invitePreview', token],
   publicStatus: (token: string) => ['publicStatus', token],
 } as const;
@@ -177,6 +179,11 @@ export function useInvites(id: string, { enabled }: { enabled: boolean }) {
     queryFn: () => getInvites(api, id),
     enabled,
   });
+}
+
+export function usePublicLinks(id: string) {
+  const { api } = useSession();
+  return useQuery({ queryKey: queryKeys.publicLinks(id), queryFn: () => getPublicLinks(api, id) });
 }
 
 export function useInvitePreview(token: string | null) {

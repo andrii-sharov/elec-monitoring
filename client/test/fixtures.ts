@@ -17,6 +17,7 @@ import {
   type Me,
   type Member,
   type OutageItem,
+  type PublicLink,
   type Session,
   type DeviceStats,
 } from '@elec/shared/api';
@@ -144,6 +145,18 @@ export function inviteFixture(overrides: Partial<Invite> = {}): Invite {
     phone: null,
     expires_at: '2026-11-28T16:42:00Z',
     created_at: '2026-11-21T16:42:00Z',
+    ...overrides,
+  };
+}
+
+export function publicLinkFixture(overrides: Partial<PublicLink> = {}): PublicLink {
+  return {
+    id: '3e4f5a6b-7c8d-4e9f-8a0b-1c2d3e4f5a01',
+    level: 'STATE',
+    label: 'Kitchen',
+    expires_at: null,
+    last_viewed_at: null,
+    created_at: '2026-11-20T09:00:00Z',
     ...overrides,
   };
 }

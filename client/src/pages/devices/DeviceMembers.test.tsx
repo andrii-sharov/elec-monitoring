@@ -35,6 +35,7 @@ function serve(o: { role?: Device['role']; members?: Member[]; invites?: Invite[
       invitesSeen();
       return HttpResponse.json({ items: o.invites ?? [] });
     }),
+    http.get(`${base}/api/v1/devices/${id}/public-links`, () => HttpResponse.json({ items: [] })),
   );
   return { invitesSeen };
 }

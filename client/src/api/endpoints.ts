@@ -30,6 +30,10 @@ import {
   type StatsQuery,
   networkPauseSchema,
   pairingCodeSchema,
+  createPublicLinkBodySchema,
+  publicLinkPatchSchema,
+  publicLinkSchema,
+  publicLinksSchema,
   publicOutagesPageSchema,
   publicStatusSchema,
   putChannelIdsSchema,
@@ -323,6 +327,38 @@ export function revokeInvite(api: ApiClient, id: string, inviteId: string) {
   return api.request(`${device(id)}/invites/${encodeURIComponent(inviteId)}`, {
     method: 'DELETE',
   });
+}
+
+const publicLink = (id: string, linkId: string) =>
+  `${device(id)}/public-links/${encodeURIComponent(linkId)}`;
+
+export function getPublicLinks(api: ApiClient, id: string) {
+  return api.request(`${device(id)}/public-links`, { schema: publicLinksSchema });
+}
+
+export function createPublicLink(
+  api: ApiClient,
+  id: string,
+  body: Body<typeof createPublicLinkBodySchema>,
+) {
+  return api.request(`${device(id)}/public-links`, {
+    method: 'POST',
+    body,
+    schema: publicLinkSchema,
+  });
+}
+
+export function updatePublicLink(
+  api: ApiClient,
+  id: string,
+  linkId: string,
+  body: Body<typeof publicLinkPatchSchema>,
+) {
+  return api.request(publicLink(id, linkId), { method: 'PATCH', body, schema: publicLinkSchema });
+}
+
+export function revokePublicLink(api: ApiClient, id: string, linkId: string) {
+  return api.request(publicLink(id, linkId), { method: 'DELETE' });
 }
 
 export function getPublicStatus(api: ApiClient, token: string) {

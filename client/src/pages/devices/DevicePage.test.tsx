@@ -203,6 +203,7 @@ test('tabs switch sections and keep the choice in the URL', async () => {
     http.get(`${base}/api/v1/devices/${id}`, () => HttpResponse.json(deviceFixture())),
     http.get(`${base}/api/v1/devices/${id}/members`, () => HttpResponse.json({ items: [] })),
     http.get(`${base}/api/v1/devices/${id}/invites`, () => HttpResponse.json({ items: [] })),
+    http.get(`${base}/api/v1/devices/${id}/public-links`, () => HttpResponse.json({ items: [] })),
   );
   const { user, router } = renderRoute(`/devices/${id}`, { me: meFixture() });
   expect(await screen.findByRole('tab', { name: 'History' })).toHaveAttribute(
